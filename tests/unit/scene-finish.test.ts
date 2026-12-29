@@ -74,12 +74,18 @@ describe('detail in the play plane', () => {
   });
 
   it('keeps sprays and moss behind the walk plane and preserves the landing height', () => {
-    for (const width of [1.4, 2.2, 5]) {
+    for (const width of [1.4, 2.2, 2.5, 5]) {
       const { bough, stem } = swayingBough(width);
       bough.computeBoundingBox();
       expect(bough.boundingBox!.max.z).toBeLessThan(0);
       expect(Math.abs(bough.boundingBox!.max.y)).toBeLessThan(.025);
       expect(bough.getAttribute('barky').count).toBe(bough.getAttribute('position').count);
+      // Only the very centre of the original wooden cylinder can crest the
+      // landing line. Every needle, lichen strand and moss tip is underneath.
+      const p = bough.getAttribute('position'), kind = bough.getAttribute('barky');
+      let high = -Infinity;
+      for (let i = 0; i < p.count; i++) if (kind.getX(i) === 0) high = Math.max(high, p.getY(i));
+      expect(high).toBeLessThan(0);
       bough.dispose(); stem.dispose();
     }
   });

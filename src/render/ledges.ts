@@ -251,7 +251,7 @@ function boughMoss(width: number, parts: BufferGeometry[]) {
       const h = .016 + tall * .022;
       const pad = new SphereGeometry(1, 6, 4).scale(.064 + tuft * .088, h, h * 1.53).translate(0,h,0);
       shaded(pad, '#2b3818', height > .5 ? '#91a640' : '#718c3d', 2 * h);
-      const y = Math.min(-2 * h + .012, -.08 + .78 * girth - h);
+      const y = Math.min(-2 * h - .0005, -.08 + .78 * girth - h);
       parts.push(pad.translate(x - k * .056, y, -.32 + girth * (.29 + .5 * out)));
     }
     // A few tufts of pendant beard lichen. Drape them down the visible face
