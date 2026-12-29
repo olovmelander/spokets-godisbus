@@ -1,5 +1,39 @@
 # Handover
 
+## Second graphics pass (29 December 2026)
+
+Olov asked to keep improving the graphics. This continues the branch
+`graphics/forest-light-and-presets` from `18dab37`. The [graphics guide](docs/graphics-presets.md)
+shows the comparison at equal resolution and how to reproduce the camera marks.
+
+- High and Ultra share the gaps in the canopy across the sunlit air, tree trunks and ground.
+  The camera and scene depth place low mist behind the figures. Ultra has a second layer of
+  lit air. The clouds and mist follow the canopy clock for reduced motion.
+  The storm keeps its cool haze. The sun sets with the chapter light.
+- Starflowers, seed heads, juniper, smaller spruce sprays, moss and lichen fill the space
+  around the path. Growth follows the rock and bog contours. Mineral seams change the surface
+  normal of the granite. The bog stairs now carry the wood grain attribute on treads and posts.
+  A clearance test caught a moss tip at 0.012 above the branch. All moss now sits below the
+  landing line on both fixed and moving branches. The simulation and release gates are unchanged.
+- The chase turn shows the wooden ghost’s face in either direction. The public carving wears
+  the red shoes and striped socks from the character sheet and carries its own dotted pocket.
+  Elof has pinstripes, pockets, freckles and a smile that moves out of the way when he speaks.
+  The new edge light and turn also work with installed models. The sheets, private packs and
+  likeness assets stay out of the branch. No new dependencies or Blender edits.
+- All 3,435 tests in 358 files passed, including the 18 dialogue timelines. TypeScript, the
+  production builds, size and privacy checks passed. Gzipped JS is 750.8 KB. Boot is 5,996.0 KB
+  with public figures and 8,142.3 KB with the approved cast. The privacy scan used the built-in
+  rules and metadata reader. Chromium passed 20 rim-light checks, loaded the approved cast in the forest and at breakfast,
+  switched presets while paused, kept the settings readable at three sizes and opened Godisracet
+  on Phone and Ultra. The extracted public package was tested for startup, movement and pause.
+- The renderer fixture now includes the action badges and requests FXAA under software WebGL.
+  The two Ultra runs used the same 25 camera marks in 18 chapters. The forest and bog were also
+  captured on each other preset. The affected forest shots were repeated after the moss fix.
+  At 1000 × 600 the new Ultra maximum across those views was 150 draws and 108.5 MB. The separate
+  1920 × 1080 garden view rendered internally at 2592 × 1458 and used 191.1 MB.
+- The next check is sustained performance on Olov’s devices. The captures use software WebGL.
+  Any future edits to the approved Blender models belong on Olov’s computer. Nothing deployed.
+
 ## Graphics audit and five presets (29 December 2026)
 
 One cloud session on `graphics/forest-light-and-presets`, from `main` at `54ca6a0` (#300). Both adventures,
@@ -7447,6 +7481,7 @@ The older list, still true where it is not struck:
 
 | Stage | Planned sessions | Actual | Olov's rounds (planned / actual) | Notes |
 | --- | --- | --- | --- | --- |
+| Second graphics pass (29 Dec) | Keep improving the visuals | One follow-up on the same branch | — / 1 follow-up | Matched Ultra views, character and landscape details, all five presets. |
 | Graphics audit (29 Dec) | Improve the whole game and add five presets | One cloud session | — / 1 request | Both adventures, bonus chapter and race. See [visual audit](docs/graphics-presets.md) for the controls, changes and checks. |
 | Äventyr 3 story proposal (25 Nov) | A story for Äventyr 3 | One cloud session; three workflows of subagents | — / 2 messages (+2 pictures) | A Swedish story document, `docs/aventyr-3.md`; 29 questions, five answered the same day |
 | UX/UI audit (18 Nov) | Audit the UX, UI, HUD and menus; make them friendly and good-looking | One cloud session | — / 1 request | Sheets grow on big screens; no HUD peeking round sheets; the credits' timer; icons on every child's button; the painting's table; Godisracet's menu flight clear of the bunting |
@@ -7818,6 +7853,7 @@ The older list, still true where it is not struck:
 
 - Graphics (29 December) — compare sustained Phone and Ultra runs with High in the forest, bog and storm on the
   real devices. Use the existing `?bench` overlay and record the screen size and chosen preset with each result.
+  Include the second pass at the brook, where light, vegetation and water appear together.
 - From the UX audit (18 November): in the candy album, an empty sticker ring could show a faint outline of the sweet
   to find, to invite looking (it is a plain ring by design today, menus.md row 12); the dark under the deck below the
   world on an upright phone at the garden's start.
@@ -7903,7 +7939,7 @@ The older list, still true where it is not struck:
 
 ## Frågor till Olov
 
-Från den 29 december — inga nya beslut behövs för grafiken. Prestandan på familjens enheter återstår att mäta.
+Från den 29 december — inga nya beslut behövs för grafiken. Efter den andra omgången återstår att mäta prestandan på familjens enheter.
 
 Från den 25 november (förslaget till Äventyr 3; inget är byggt):
 
