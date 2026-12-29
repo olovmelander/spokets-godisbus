@@ -52,6 +52,23 @@ const SHINE = /* glsl */ `
   #include <emissivemap_fragment>
   totalEmissiveRadiance += diffuseColor.rgb * candyLift
     + vec3(candySheen * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0));
+  // An overcast sky and a warm, narrow reflection in the sugar glaze.
+  // Curve both across the moving surface. Dull wrapping paper keeps its matte finish.
+  if (candySheen > .05) {
+    vec3 incoming = normalize(vViewPosition);
+    vec3 ray = reflect(-incoming, normal);
+    float facing = saturate(dot(normal, incoming));
+    vec3 white = vec3(1., .964, .887);
+    float strip = dot(ray, vec3(-.384, .809, .443));
+    float pin = dot(ray, vec3(.816, .28, .504));
+    float spread = .5 * fwidth(strip);
+    float glint = smoothstep(.967 - spread, 1.0 + spread, strip);
+    float band = smoothstep(.52, .96, ray.y);
+    float fresnel = pow(1.0 - facing, 2.);
+    totalEmissiveRadiance += white * (.82 * glint + .31 * smoothstep(.969, 1., pin))
+      + vec3(.69, .845, 1.) * (band * .087 + fresnel * .16)
+      + diffuseColor.rgb * (.56 * fresnel + .13 * max(0., -normal.y));
+  }
 `;
 /** How much of its own colour a sweet gives off, so that it is never lost in the shade or at night (art bible §2.9). */
 export const CANDY_LIFT = 0.3;

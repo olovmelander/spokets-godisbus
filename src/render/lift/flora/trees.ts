@@ -89,6 +89,7 @@ function birchBoughs(): BufferGeometry {
 
 /** Sprays of a spruce's boughs, in tiers up its stem from `from`, as long as `reach` says at a height. */
 function sprays(cards: Cards, next: () => number, from: number, to: number, every: number, reach: (y: number) => number, round: number, out = 0.5): void {
+  const hanging = sequence(163);
   for (let y = from; y < to; y += every * (0.8 + next() * 0.4)) {
     for (let k = 0; k < 4; k++) {
       const side = k === 0 ? -1 : k === 1 ? 1 : next() < 0.5 ? -1 : 1;
@@ -96,6 +97,19 @@ function sprays(cards: Cards, next: () => number, from: number, to: number, ever
       const angle = (side > 0 ? 0 : Math.PI) - side * (k === 3 ? -.15 + next() * .35 : .12 + next() * .57);
       const foot = [side * out, y + .14 + next() * .3, (next() - 0.5) * round * (k === 2 ? 2.4 : 1.2)] as const;
       cards.card(foot, angle, long, long * (0.52 + next() * .28) + 0.24, 'spray', SPRUCE[Math.floor(next() * 4)]!, (next() - 0.5) * (k === 2 ? 1.8 : 0.8), side * 0.35);
+      // The lower whorls carry narrow secondary sprays that hang under the
+      // main branch. A separate seed leaves the original crown intact.
+      if (y > to * .57 || k > 1 || long < 1.45) continue;
+      const count = long > 3 ? 5 : 3;
+      for (let i = 0; i < count; i++) {
+        const t = (i + 1 + .6 * hanging()) / (count + 2);
+        const dir = angle - .12 * side * t;
+        const x = foot[0] + long * t * Math.cos(dir);
+        const drop = foot[1] + long * t * Math.sin(dir);
+        const length = (.18 + .26 * hanging()) * long * (1.3 - .5 * t);
+        cards.card([x, drop, foot[2] + .02], -Math.PI / 2 + side * (.18 + .41 * hanging()),
+          length, .22 + length * .31, 'spray', SPRUCE[i % 4]!, hanging() - .5, side * .43);
+      }
     }
   }
 }

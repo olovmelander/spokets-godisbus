@@ -3,13 +3,15 @@ import {
   MeshStandardMaterial, Object3D, type Group,
 } from 'three';
 import type { ChapterData } from '../../../sim/types';
-import { floorDrop } from '../../dressing/ground';
+import { bankLip, floorDrop, forwardAt } from '../../dressing/ground';
 import { heightAt, landscape, sequence, surfaceAt } from '../../dressing/kit';
 import type { Tier } from '../../quality';
 import { sway } from '../../wind';
+import { wildflower, type Wildflower } from './wildflowers';
 import { PLANT } from './light';
 
 type Species = 'grass' | 'sorrel' | 'bracken';
+type PlantKind = Species | Wildflower;
 type Point = [number, number, number];
 type Plant = { x: number; y: number; z: number; size: number; width: number; yaw: number; tint: Color };
 
@@ -93,23 +95,41 @@ export function understory(source: ChapterData, parent: Group) {
       outgoingLight += diffuseColor.rgb * leafLight * (0.12 + 0.7 * translucent);
       #include <opaque_fragment>`);
   };
-  const shapes = { grass: sprig('grass'), sorrel: sprig('sorrel'), bracken: sprig('bracken') };
+  const shapes = new Map<PlantKind, BufferGeometry>();
+  const shape = (kind: PlantKind) => {
+    if (!shapes.has(kind)) shapes.set(kind, kind === 'grass' || kind === 'sorrel' || kind === 'bracken'
+      ? sprig(kind) : wildflower(kind));
+    return shapes.get(kind)!;
+  };
   const dummy = new Object3D(), batches: InstancedMesh[] = [];
   const end = chapter.ground[chapter.ground.length - 1]!.x;
   const span = 12;
   for (let start = chapter.ground[0]!.x; start < end; start += span) {
     const random = sequence(1321 + Math.round(start * 71));
-    const plants: Record<Species, Plant[]> = { grass: [], sorrel: [], bracken: [] };
+    const plants: Record<PlantKind, Plant[]> = { grass: [], sorrel: [], bracken: [], starflower: [], rush: [], juniper: [] };
     const rate = rock ? 4 : bog ? 13 : grassland ? 27 : 21;
     for (let i = 0; i < rate * span; i++) {
       const x = start + span * random();
       const surface = surfaceAt(chapter, x);
       if (x > end || (surface && surface !== 'moss' && surface !== 'earth')) continue;
       const front = random() < .61;
-      const z = front ? 1.1 + 3.1 * random() : -.92 - 2.93 * random();
-      const drop = floorDrop(chapter, x, z);
+      let z = front ? 1.1 + 3.1 * random() : -.92 - 2.93 * random();
+      let drop = floorDrop(chapter, x, z);
+      const level = heightAt(chapter, x);
+      if (front && rock) {
+        // The rock has a vertical face and then a small shelf. The grass on
+        // that shelf must follow the actual cut, never the lawn's slope.
+        if (forwardAt(chapter, x) < .999) continue;
+        z = 1.27 + .42 * random();
+        drop = .98 + (z - 1.22) * (.36 / .53);
+      } else if (front && bog) {
+        const rim = bankLip(chapter, x, 1.29 + random() * .57);
+        if (rim.z < 1.1) continue;
+        z = rim.z;
+        drop = level - rim.y;
+      }
       if (drop === null) continue;
-      const y = heightAt(chapter, x) - drop;
+      const y = level - drop;
       if ((chapter.water ?? []).some(w => x >= w.from - .22 && x <= w.to + .22 && y < w.y + .05)) continue;
       if (Math.abs(heightAt(chapter, x + .24) - heightAt(chapter, x - .24)) > .32) continue;
       // Leave both the path and its near lip clear. Taller fronds stand behind him.
@@ -118,15 +138,44 @@ export function understory(source: ChapterData, parent: Group) {
         : !rock && !bog && random() < .22 ? 'sorrel' : 'grass';
       const h = (species === 'bracken' ? .64 + random() * .55 : (.14 + lush * .34) * (.5 + random()))
         * (front ? Math.min(1.05, z * .39) : 1) * (rock ? .56 : 1);
-      const size = front ? Math.min(h, .22 + .27 * drop) : h;
+      const size = front ? Math.min(h, .22 + .27 * drop, (z - .46) / 2.13) : h;
       const tint = deep.clone().lerp(young, .13 + random() * .56 + .21 * lush);
       if (random() < (bog ? .23 : .045)) tint.set('#a48555');
       plants[species].push({ x, y, z, size, width: size * (1 + random() * .63), yaw: random() * 6.28, tint });
     }
-    for (const kind of Object.keys(plants) as Species[]) {
+    // Distinct small colonies. Use independent random numbers so ornaments
+    // never move the original ferns or the path's border when a species changes.
+    const patch = sequence(641 + Math.round(start * 73));
+    const groups = rock ? 16 : bog ? 12 : 9;
+    for (let i = 0; i < groups; i++) {
+      const centre = start + patch() * span;
+      const kind = rock ? (patch() < .61 ? 'juniper' : 'rush')
+        : bog || patch() < (grassland ? .41 : .21) ? 'rush' : 'starflower';
+      const front = !rock && !bog && patch() < .29;
+      const depth = front ? 1.7 + 1.55 * patch() : -1.32 - patch() * 2.63;
+      const high = kind === 'rush' ? (rock ? .65 : 1.65) : kind === 'starflower' ? .61 : .67;
+      const count = 2 + Math.floor(patch() * 4);
+      for (let j = 0; j < count; j++) {
+        const x = centre + (patch() - .5) * 1.18, z = depth + .4 * (patch() - .5);
+        if (x > end || x < chapter.ground[0]!.x) continue;
+        const surface = surfaceAt(chapter, x);
+        if (surface && surface !== 'moss' && surface !== 'earth') continue;
+        if (Math.abs(heightAt(chapter, x + .24) - heightAt(chapter, x - .24)) > .28) continue;
+        const drop = floorDrop(chapter, x, z);
+        if (drop === null) continue;
+        const y = heightAt(chapter, x) - drop;
+        if ((chapter.water ?? []).some(w => x >= w.from - .22 && x <= w.to + .22 && y < w.y + .05)) continue;
+        const height = high * (.56 + .61 * patch());
+        const size = front ? Math.min(height, .11 + .62 * drop) : height;
+        const width = Math.min(size * (.79 + patch() * .52), front ? (z - .46) / 1.32 : -z - .42);
+        const tint = new Color().setScalar(.65 + .44 * patch());
+        plants[kind].push({ x, y: y - .025, z, size, width, yaw: patch() * Math.PI * 2, tint });
+      }
+    }
+    for (const kind of Object.keys(plants) as PlantKind[]) {
       const spots = plants[kind];
       if (!spots.length) continue;
-      const mesh = new InstancedMesh(shapes[kind], material, spots.length);
+      const mesh = new InstancedMesh(shape(kind), material, spots.length);
       mesh.name = 'understory-' + kind;
       mesh.userData.rich = true;
       spots.forEach(({ x, y, z, size, width, yaw, tint }, i) => {

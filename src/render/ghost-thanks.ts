@@ -18,7 +18,7 @@ export function bowAt(t: number): number {
 
 /**
  * Its thanks at this moment of the scene, or null when the scene is not playing: how far it is turned from facing straight
- * back at him towards the camera (radians, so that its face is seen as it bows; it otherwise stands turned a little away),
+ * back at him towards the camera (radians, so that its face is seen as it bows),
  * how far it tips forward (radians, about its own side, as its idle `pitch`), and how high it hops (EL).
  */
 export function ghostThanks(frame: SceneFrame | null | undefined, calm: boolean): { turn: number; pitch: number; bob: number } | null {

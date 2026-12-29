@@ -4,6 +4,8 @@ import {
   type Fog, type FogExp2, type Material, type Object3D, type Texture,
   type WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
+import { AIR_LAYERS, createAirLayers } from './sunbreaks';
+import { reliefMap } from './relief';
 import { DOF_DEEP, DOF_SIZE } from './depth-blur';
 
 /**
@@ -179,6 +181,7 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vUv;
 
   ${DOF_SIZE}
+  ${AIR_LAYERS}
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -224,6 +227,7 @@ const FRAGMENT = /* glsl */ `
       scene += shaft * airLight * mix(.46, 1.14, backlit) * (1.0 - .83 * open);
       float mist = (1.0 - open) * low * backlit * min(.105, airShape.z * .37);
       scene = mix(scene, airHaze, mist);
+      scene = suspendedLight(scene, vUv, dist, airEye.z, shaft, airHaze);
     }
     float light = dot(scene * exposure * tint, vec3(0.2126, 0.7152, 0.0722));
     // Scale exceptionally bright HDR values into the LUT, then extrapolate the affine grade about its
@@ -260,6 +264,7 @@ export interface Effect {
 
 /** The grading pass, which can also glow. */
 export interface GradePass extends Effect {
+  readonly layers: ReturnType<typeof createAirLayers>;
   /** How strongly light spills round what is brightest: 0 is off, as on Mid. */
   setGlow(strength: number): void;
   setBloom(texture: Texture | null): void;
@@ -295,9 +300,12 @@ export const GLOW_ON_HIGH = 0.6;
  * renderer after it. High reads a half-resolution HDR bloom texture; all switches in this pass are uniforms.
  */
 export function createGradePass(grade: Grade): GradePass {
+  const layers = createAirLayers();
   const material = new ShaderMaterial({
     defines: { LUT_SIZE: LUT_SIZE.toFixed(1), LUT_RANGE: LUT_RANGE.toFixed(1) },
     uniforms: {
+      layerBasis: { value: layers.basis }, layerEye: { value: layers.eye },
+      layerAmount: { value: layers.amount }, tAirNoise: { value: reliefMap() },
       glow: { value: 0 },
       tBloom: { value: null },
       airOn: { value: 0 }, tShafts: { value: null }, airLight: { value: new Color(0, 0, 0) }, airHaze: { value: new Color() },
@@ -330,6 +338,7 @@ export function createGradePass(grade: Grade): GradePass {
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   return {
+    layers,
     render(renderer, writeBuffer, readBuffer) {
       material.uniforms.tDiffuse!.value = readBuffer.texture;
       (material.uniforms.sceneTexel!.value as Vector2).set(1 / Math.max(1, readBuffer.width), 1 / Math.max(1, readBuffer.height));

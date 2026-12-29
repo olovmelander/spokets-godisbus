@@ -15,6 +15,8 @@ import { withinDraws } from './budget.mjs';
 const root = resolve(process.env.VISUAL_ROOT ?? fileURLToPath(new URL('../../', import.meta.url)));
 const output = resolve(process.env.VISUAL_OUT ?? join(root, 'docs/shots/_work/visual-overhaul'));
 const sizes = (process.env.VISUAL_SIZES ?? '390x844,844x390,780x360,1180x820,1440x900').split(',').map(size => size.split('x').map(Number));
+// Match the built game on a GPU even on a software test host.
+const edges = process.env.VISUAL_EDGES !== '0';
 const tier = process.env.VISUAL_TIER ?? 'high';
 // Static review can use fewer draws while preserving 2.4 seconds of exponential camera/pose settling.
 const framesPerViewport = Number(process.env.VISUAL_FRAMES ?? '24');
@@ -75,7 +77,7 @@ function sourceFingerprint() {
 const context = {
   revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
   sourceChanges: execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim().split('\n').filter(Boolean),
-  publicStandins: true, rendererOnly: true, tier, sizes, cases: chosen,
+  publicStandins: true, rendererOnly: true, edges, verbIcons: true, tier, sizes, cases: chosen,
   assetManifestSha256: createHash('sha256').update(readFileSync(join(publicSnapshot, 'packs/manifest.json'))).digest('hex'),
   source: sourceFingerprint(),
   captureScriptSha256: createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex'),
@@ -89,7 +91,8 @@ const server = await createServer({ root, publicDir: publicSnapshot,
     resolveId(id) { if (id === '/visual-overhaul-fixture.js') return virtual; },
     load(id) {
       if (id !== virtual) return;
-      return `export { createView } from ${JSON.stringify(join(root, 'src/render/view.ts'))};
+      return `export { spriteHtml } from ${JSON.stringify(join(root, 'src/ui/sprite.ts'))};
+        export { createView } from ${JSON.stringify(join(root, 'src/render/view.ts'))};
         export { gpuFailures } from ${JSON.stringify(join(root, 'src/render/gpu-memory.ts'))};
         export { Sim } from ${JSON.stringify(join(root, 'src/sim/sim.ts'))};
         export { COURSES, loadAdventure2 } from ${JSON.stringify(join(root, 'src/content/chapters/index.ts'))};`;
@@ -109,12 +112,14 @@ try {
     page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
     page.on('request', request => { if (/\/packs\/private(?:\/|[.\-])/.test(request.url())) privateRequests.push(request.url()); });
     page.on('response', response => { if (response.status() >= 400) missing.push({ status: response.status(), url: response.url() }); });
-    await page.route('**/visual-overhaul-probe', route => route.fulfill({ contentType: 'text/html', body:
+    await page.route('**/visual-overhaul-probe*', route => route.fulfill({ contentType: 'text/html', body:
       '<meta name="viewport" content="width=device-width,initial-scale=1"><script type="module" src="/spokets-godisbus/@vite/client"></script><body style="margin:0;background:#171c25"><canvas id="game" style="width:100vw;height:100vh;display:block"></canvas></body>' }));
-    await page.goto(`${origin}/spokets-godisbus/visual-overhaul-probe`);
+    await page.goto(`${origin}/spokets-godisbus/visual-overhaul-probe${edges ? '?edges' : ''}`);
     await page.evaluate(async ({ item, tier, framesPerViewport, frameDt }) => {
       const f = await import('/spokets-godisbus/visual-overhaul-fixture.js');
       if (!f.COURSES[item.chapter]) await f.loadAdventure2();
+      // The action badges read the same SVG symbols as the running game.
+      document.body.insertAdjacentHTML('afterbegin', f.spriteHtml());
       const chapter = { ...f.COURSES[item.chapter], spawn: { x: item.at[0], y: item.at[1] } };
       const sim = new f.Sim(chapter, {}, { flags: item.flags ?? [] });
       // The simulation starts airborne until its first physics tick. Review a standing

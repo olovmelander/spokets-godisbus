@@ -25,6 +25,8 @@ export const STONE = 3;
  * where it is, so that it goes with it. Fine lines along it, the arcs of the growth rings, now and then a knot.
  */
 export const PLANK = 4;
+/** Sawn timber standing on end. */
+export const POST = 5;
 
 /** Marks a shape's corners as bark that runs one way: up a stem or along a bough. */
 export function barky(shape: BufferGeometry, run: number): BufferGeometry {
@@ -44,7 +46,7 @@ export function barkDetail(material: MeshStandardMaterial): void {
   patched.add(material);
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}:bark-detail-v8`;
+  material.customProgramCacheKey = () => `${key()}:bark-detail-v9`;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     // Drawn on Mid and High only, as the ground's detail is (./ground-detail.ts).
@@ -74,7 +76,8 @@ export function barkDetail(material: MeshStandardMaterial): void {
       if (closeDetail < 0.5) {
       } else if (vBarky > 3.5) {
         // Along the board, and across it on whichever face is seen.
-        vec2 grainAt = vec2(vBarkOwn.x, vBarkOwn.y + vBarkOwn.z);
+        vec2 grainAt = vBarky > 4.5 ? vec2(vBarkOwn.y, vBarkOwn.x + vBarkOwn.z)
+          : vec2(vBarkOwn.x, vBarkOwn.y + vBarkOwn.z);
         float grainPixel = length(fwidth(grainAt));
         float grainNear = 1.0 - smoothstep(0.006, 0.025, grainPixel);
         float grainMid = 1.0 - smoothstep(0.02, 0.08, grainPixel);
@@ -88,6 +91,10 @@ export function barkDetail(material: MeshStandardMaterial): void {
         vec2 knot = (grainAt - vec2((knotCell.x + 0.3 + 0.4 * barkHash(knotCell)) * 2.2, 0.35 * (barkHash(knotCell + 3.0) - 0.5))) * vec2(0.6, 1.0);
         float knotted = step(0.45, barkHash(knotCell + 7.0)) * (1.0 - smoothstep(0.03, 0.06, length(knot))) * grainMid;
         board *= 1.0 - 0.5 * knotted;
+        vec4 cut = texture2D(reliefTile, grainAt * vec2(.076, .54));
+        float check = 1. - smoothstep(.015, .18, cut.b + .21 * (lines - .5));
+        board *= 1. + (.32 * (cut.r - .5) + .42 * (cut.a - .5) - .37 * check) * grainMid;
+        normal = reliefNormal(normal, -vViewPosition, (.012 * cut.b + .007 * lines - .01 * check) * grainMid);
         diffuseColor.rgb = board;
       } else if (vBarky > 2.5) {
         vec3 stoneUp = normalize(normal * mat3(viewMatrix));
@@ -104,7 +111,7 @@ export function barkDetail(material: MeshStandardMaterial): void {
         // Mottled at a hand's breadth, and the grain of the granite: dark and pale crystals.
         stone *= 0.86 + 0.28 * STONE_TRI(2.0, 1.6);
         float grain = STONE_TRI(9.0, 38.0);
-        stone *= 1.0 + (smoothstep(0.62, 0.8, grain) * 0.3 - (1.0 - smoothstep(0.2, 0.36, grain)) * 0.35) * stoneNear;
+        stone *= 1.0 + (smoothstep(0.62, 0.8, grain) * 0.19 - (1.0 - smoothstep(0.2, 0.36, grain)) * 0.22) * stoneNear;
         // Where rain runs down the sides: darker streaks, long and narrow.
         float streak = barkNoise(vec2((p.x + p.z) * 7.0, p.y * 0.7)) * (1.0 - side.y);
         stone *= 1.0 - 0.22 * smoothstep(0.55, 0.85, streak) * stoneMid;
@@ -114,6 +121,22 @@ export function barkDetail(material: MeshStandardMaterial): void {
         float crust = STONE_TRI(47.0, 5.5) * 0.75 + STONE_TRI(13.0, 21.0) * 0.25;
         float ring = smoothstep(0.66, 0.7, crust) * (1.0 - smoothstep(0.72, 0.76, crust)) * stoneNear;
         stone = mix(stone, vec3(0.72, 0.73, 0.68) * dot(stone, vec3(0.33)) * 2.4, 0.22 * ring + 0.18 * smoothstep(0.7, 0.8, crust) * stoneMid);
+        // Slabs break into layers along the bedding plane. Project obliquely to
+        // carry the seams (and the pale quartz at their lips) around corners.
+        vec2 face = vec2(p.x - .48 * p.z, p.y + .22 * p.x + .43 * p.z);
+        vec4 fold = texture2D(reliefTile, face * vec2(.091, .173));
+        vec2 bed = face * vec2(.039, .135) + vec2(.01, .042) * (fold.r - .5);
+        vec4 sheet = texture2D(reliefTile, bed);
+        vec4 flint = texture2D(reliefTile, face * .265 + .076 * sheet.r);
+        float split = 1. - smoothstep(.015, .18, sheet.b + .21 * (flint.g - .5));
+        float vein = (1. - smoothstep(.04, .125, abs(sheet.b - .27))) * smoothstep(.45, .68, fold.r);
+        float weather = smoothstep(.21, .77, sheet.r * .6 + fold.r * .4);
+        stone *= mix(vec3(.71, .76, .9), vec3(1.37, 1.12, .98), weather);
+        stone *= 1.0 + (.34 * (sheet.a - .5) + .43 * (flint.g - .5) - .56 * split) * stoneMid;
+        stone += sqrt(stone) * vec3(.16,.15,.13) * vein * stoneMid;
+        float strata = .044 * sheet.b + .053 * sheet.r + .013 * flint.g - .021 * split;
+        normal = reliefNormal(normal, -vViewPosition, strata * stoneBare * stoneMid);
+        roughnessFactor = mix(roughnessFactor, .84 - .2 * vein + .11 * flint.g, stoneBare);
         // The moss on it is a carpet of shoot tips with the dark between them, as the cushions' is
         // (./lift/flora/light.ts): a tip in each little cell, where the stone's face cuts through it.
         vec3 mossQ = p * 34.0;

@@ -240,8 +240,35 @@ function sprayShape(height: number, width: number) {
   return shape;
 }
 
+/** Beaded caps of moss, broken where feet have worn the wood smooth. The
+ * outer edge stays just below the top of the bough, behind the walk plane. */
+function boughMoss(width: number, parts: BufferGeometry[]) {
+  for (const [i, { x, draw: [age, damp, height] }] of twigs(width, .17).entries()) {
+    if (damp < .28) continue;
+    const girth = .1 - Math.abs(x) * .1 / width;
+    for (let k = 0; k < (age < .4 ? 1 : 3); k++) {
+      const [tuft, tall, out] = draws(i * 3 + k + 107);
+      const h = .016 + tall * .022;
+      const pad = new SphereGeometry(1, 6, 4).scale(.064 + tuft * .088, h, h * 1.53).translate(0,h,0);
+      shaded(pad, '#2b3818', height > .5 ? '#91a640' : '#718c3d', 2 * h);
+      const y = Math.min(-2 * h + .012, -.08 + .78 * girth - h);
+      parts.push(pad.translate(x - k * .056, y, -.32 + girth * (.29 + .5 * out)));
+    }
+    // A few tufts of pendant beard lichen. Drape them down the visible face
+    // of the branch, where the underside of the sprays is in shadow.
+    if (damp > .71) for (let j = 0; j < 5; j++) {
+      const [a,b,c] = draws(59 + i * 7 + j);
+      const tall = .09 + .24 * a;
+      const strand = shaded(sprayShape(tall, .017 + c * .022), '#51552f', '#b6bb7c', tall);
+      parts.push(strand.rotateX(Math.PI - .22).rotateZ((b - .5) * .69)
+        .translate(x - j * .024, -.052, -.326 + girth));
+    }
+  }
+}
+
 function needles(width: number): BufferGeometry[] {
   const parts: BufferGeometry[] = [];
+  boughMoss(width, parts);
   for (const [n, { x, draw: [many, turn] }] of twigs(width, 0.26).entries()) {
     const front = n % 2 === 1;
     const near = 1 - Math.abs(x) / (width / 2 + 0.3);

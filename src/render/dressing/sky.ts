@@ -1,4 +1,5 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, Points, ShaderMaterial, type CanvasTexture, type Texture } from 'three';
+import { cloudLight } from './clouds';
 import { drawn, sequence, type PlaceLook } from './kit';
 
 // --- L0: the backdrop ------------------------------------------------------------------------------------
@@ -8,7 +9,7 @@ import { drawn, sequence, type PlaceLook } from './kit';
  * bypasses the material patch on Low. This replaces its one draw, fills every camera/aspect, and leaves
  * the depth buffer at the far plane so stars and transparent distant layers still stand in front of it.
  */
-export function createSky(map: Texture | null, colour: Color): Mesh<BufferGeometry, MeshBasicMaterial> {
+export function createSky(map: Texture | null, colour: Color, look?: PlaceLook) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   geometry.setAttribute('uv', new Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
@@ -24,7 +25,8 @@ export function createSky(map: Texture | null, colour: Color): Mesh<BufferGeomet
   sky.name = 'place-sky';
   sky.frustumCulled = false;
   sky.renderOrder = -1000;
-  return sky;
+  const clouds = look && look.id !== 'home' ? cloudLight(material, look, look.noSun ? undefined : SUNS[look.id]) : null;
+  return Object.assign(sky, { clouds });
 }
 
 /**

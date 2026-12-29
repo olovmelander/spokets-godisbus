@@ -22,7 +22,7 @@ export function createRimLight(sun: DirectionalLight, chapter?: ChapterData) {
     setStrength(daylight: number) {
       uniforms.placeRimStrength.value = strength * Math.min(1, Math.max(0, daylight));
     },
-    setDetail(on: boolean) { incident.enabled.value = on ? 1 : 0; },
+    setDetail(on: boolean, sunbreaks = false) { incident.enabled.value = sunbreaks ? 2 : on ? 1 : 0; },
     apply(root: Object3D) {
       root.traverse((object) => {
         const material = (object as Mesh).material;

@@ -1,4 +1,4 @@
-import { tinted, playerBoot, playerHair, playerHand, playerHead, playerPack, playerTrunk, rounded } from './rehearsal';
+import { finish, tinted, playerBoot, playerHair, playerHand, playerHead, playerJeans, playerPack, playerTrunk, rounded } from './rehearsal';
 import { CapsuleGeometry, ConeGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { CLIMB_SPEED, JUMP_SPEED, RUN_AFTER, RUN_SPEED } from '../sim/constants';
 import type { PlayerState } from '../sim/types';
@@ -875,12 +875,13 @@ export function createPlayerStandIn() {
     const hip = new Group(), knee = new Group(), ankle = new Group();
     hip.position.set(0, 0.4, z); knee.position.y = -0.19; ankle.position.y = -0.165;
     const thigh = new Mesh(rounded(.144,.21,.139,.058), jeans); thigh.position.y = -0.105;
-    const shin = new Mesh(rounded(.132,.176,.13,.041), jeans); shin.position.y = -0.085;
+    const shin = new Mesh(playerJeans(), boot); shin.position.y = -0.085;
     const foot = new Mesh(playerBoot(), boot); foot.position.x = 0.035;
     ankle.add(foot); knee.add(shin, ankle); hip.add(thigh, knee); figure.add(hip);
     return { hip, knee, ankle, foot };
   };
   const legs = [leg(-0.075), leg(0.075)];
+  finish(shirt, 'cotton');
   const torso = new Mesh(playerTrunk(), shirt); torso.position.y = 0.14;
   const head = new Mesh(playerHead(), skin); head.position.y = 0.41;
   head.name = 'player-head';
@@ -975,6 +976,7 @@ export function createPlayerStandIn() {
     /** The blink and mouth follow the same cues as the installed model. */
     face(open: number, round: number, lids: number) {
       head.morphTargetInfluences![0] = lids;
+      head.morphTargetInfluences![1] = Math.min(1, Math.max(0, open * 30));
       mouth.scale.set(0.25, Math.max(1e-3, 0.5 * open), 1 - 0.35 * round);
       drawnWhile(mouth, open > 0.01);
     },

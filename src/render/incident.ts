@@ -1,6 +1,7 @@
 import { Vector2, type Material, type Object3D } from 'three';
 import type { ChapterData } from '../sim/types';
 import { DAPPLE_CLOCK } from './ground-detail';
+import { SUNBREAKS } from './sunbreaks';
 import { reliefMap } from './relief';
 import { heightAt } from './dressing/kit';
 
@@ -34,7 +35,7 @@ export function incidentLight(chapter?: ChapterData) {
       Object.assign(shader.uniforms, shared, { incidentActor: { value: actor ? 1 : 0 } });
       shader.fragmentShader = /* glsl */ `
         uniform float incidentActor, incidentLevel;
-        ${canopy ? 'uniform sampler2D incidentField; uniform float incidentTime;' : ''}
+        ${canopy ? 'uniform sampler2D incidentField; uniform float incidentTime;' + SUNBREAKS : ''}
         ${windows.length ? 'uniform vec2 incidentWindows[' + windows.length + '];' : ''}
       ` + shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
         {
@@ -53,6 +54,12 @@ export function incidentLight(chapter?: ChapterData) {
             vec3 projectedLight = mix(vec3(.48, .67, .82), vec3(1.34, 1.19, .99), gap);
             outgoingLight *= mix(vec3(1.0), projectedLight, canopyAmount);
             outgoingLight += pigment * placeRimColour * canopyAmount * clear * (.14 + .48 * placeRimFacing);
+            if (incidentLevel > 1.5) {
+              float spot = sunbreak(incidentField, ws, incidentTime) * daylight;
+              float wrap = smoothstep(-.54, .72, dot(normal, placeRimDirection));
+              outgoingLight += (pigment + .065 * sqrt(pigment)) * vec3(1., .719, .378)
+                * spot * (.08 + .88 * wrap) * (1. - .67 * incidentActor);
+            }
           }
           ` : ''}
           ${windows.length ? /* glsl */ `
@@ -74,8 +81,13 @@ export function incidentLight(chapter?: ChapterData) {
             float wrap = saturate(.52 + dot(normal, vec3(-.34, .24, .38)));
             vec3 bounce = mix(vec3(.055, .087, .14), vec3(.205, .168, .133), daylight);
             outgoingLight += pigment * wrap * bounce;
-            outgoingLight += sqrt(pigment) * placeRimColour * (.115 + .43 * daylight)
-              * placeRimEdge * placeRimEdge * placeRimFacing;
+            // Separate the warm key from the cool sky reflected along the
+            // opposite cheek. Retain the pigment of the carved face and hair.
+            float skyward = saturate(dot(normal, vec3(.79, .46, .06)));
+            float sheen = placeRimEdge * placeRimEdge;
+            vec3 edge = placeRimColour * (.14 + .72 * daylight) * placeRimFacing;
+            edge += vec3(.105, .174, .242) * skyward * (1.0 - placeRimFacing);
+            outgoingLight += sqrt(pigment) * sheen * edge;
           }
         }
         #include <opaque_fragment>`);

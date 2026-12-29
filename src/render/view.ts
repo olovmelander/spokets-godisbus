@@ -29,7 +29,7 @@ import {
   Float32BufferAttribute, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NeutralToneMapping, Object3D, OctahedronGeometry, PerspectiveCamera, Quaternion, PlaneGeometry, PointLight,
   Scene, Shape, SphereGeometry, TorusGeometry, UnsignedIntType, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
-import { ghostEye, ghostShape, rounded } from './rehearsal';
+import { carvedPocket, finish, ghostEye, ghostShape, ghostShoe } from './rehearsal';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Reaction } from '../app/pointing';
@@ -105,7 +105,7 @@ import { familyShot } from './family-shot';
 import { buildGhostLace, letDown } from './ghost-lace';
 import { broughtDown, buildJayLichen } from './jay-lichen';
 import { buildVerbMarks } from './verb-marks';
-import { MODEL_TURN, blinkEyes, createGhostMotion, eyeNodes } from './ghost-model';
+import { MODEL_TURN, blinkEyes, chaseTurn, createGhostMotion, eyeNodes } from './ghost-model';
 import { windAt, type Blow } from './wind';
 import { layRich, seeRich } from './rich';
 import { droppedBag, prologuePose, type PrologueFrame } from '../sim/prologue';
@@ -372,7 +372,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
   fill.position.set(4, 3, 10);
   scene.add(fill);
   const dressing = place ? dress(chapter, place, life) : null;
-  const skyPicture = createSky(dressing?.background ?? null, sky);
+  const skyPicture = createSky(dressing?.background ?? null, sky, place ?? undefined);
   scene.add(skyPicture);
   if (dressing) {
     dressing.group.name = 'dressing';
@@ -1022,7 +1022,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
       renderer.setDrawingBufferSize(width, height, pixelRatio);
       resizes++;
     }
-    rimLight.setDetail(hasLens(tier));
+    rimLight.setDetail(hasLens(tier), hasSunShadows(tier));
     if (tier === 'low') {
       hdr?.scene.dispose();
       hdr?.grade.dispose();
@@ -1043,6 +1043,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
     lightShafts?.setSize(canvas.width, canvas.height, hasLens(tier));
     water.setSize(canvas.width, canvas.height, tier);
     camera.aspect = width / height;
+    skyPicture.clouds?.(camera.aspect, hasSunShadows(tier));
     // Elof is about 78 px tall on a phone held sideways, and the view is never narrower than 6 EL.
     const elofPx = clamp(height * 0.2, 75, 140);
     viewHeight = Math.max(height / elofPx, 6 / camera.aspect);
@@ -1292,6 +1293,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
         if (!inEndingShot) depthBlur?.render(renderer, hdr.scene, camera, sharpDeep, { texture: shade, strength: SHADE_STRENGTH }, camera.position.z + focusBack);
         gradePass.setDepthBlur(inEndingShot ? null : depthBlur?.texture ?? null, hdr.scene.depthTexture, camera.near, camera.far, camera.position.z + focusBack, sharpDeep);
         lightShafts?.render(renderer, hdr.scene, camera, scene, gradePass, warm > 0);
+        gradePass.layers.set(camera, chapter.place ?? 'home', tier, DAPPLE_CLOCK.value, scene.backgroundIntensity, !!chapter.storm);
         gradePass.render(renderer, hdr.grade, hdr.scene);
         outputPass.render(renderer, hdr.grade, hdr.grade, 0, false);
       }
@@ -2097,7 +2099,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
       const thanks = chapter.id === 'granskog' ? ghostThanks(sceneFrame, calmStory) : null;
       // 0 faces along the course; a half turn faces back at him.
       const wanted = reaction?.kind === 'ghost' ? -Math.PI / 2 : thanks ? Math.PI + thanks.turn
-        : (hopping || x > ghostState.x ? 0.4 : Math.PI - 0.4) + ghostLook;
+        : chaseTurn(hopping || x > ghostState.x, ghostLook);
       const ghostDelta = wanted - ghostTurn;
       ghostTurn += Math.atan2(Math.sin(ghostDelta), Math.cos(ghostDelta)) * ease(7, dt);
       const awake = !chapter.prologue || flags.has('blink');
@@ -2194,11 +2196,13 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
     }
     // Carried before it: in a scene it may face the camera, and the bag goes with its front.
     if (directions.ghost) stolenBag.position.set(Math.cos(ghostTurn) * .48, .18, -Math.sin(ghostTurn) * .4 - .05);
+    else if (!chapter.prologue) stolenBag.position.set(Math.cos(ghostTurn) * .525, .16, -.09 - Math.sin(ghostTurn) * .38);
     else stolenBag.position.set(Math.cos(ghostTurn) * .48, .18, -.18 + Math.sin(ghostTurn) * .25);
     // Mamma's joke: the ghost drops the bag as it drops, and it lies on its side apart from it (../sim/prologue.ts).
     const dropped = chapter.prologue && prologue ? droppedBag(chapter.prologue, prologue, stolenBag.position) : null;
     if (dropped) stolenBag.position.set(dropped.x, dropped.y, dropped.z);
-    stolenBag.rotation.set(0, ghostTurn * (1 - (dropped?.out ?? 0)), dropped?.tilt ?? 0);
+    const bagTurn = directions.ghost || chapter.prologue ? ghostTurn : .32 * Math.cos(ghostTurn);
+    stolenBag.rotation.set(0, bagTurn * (1 - (dropped?.out ?? 0)), dropped?.tilt ?? 0);
     // Norrskenet's pull: it has the lace's end in front of it, and the bag on its back (./norrsken-rescue.ts); the
     // trägubbe out, it takes the bag round in front again.
     const bagBack = !rescue ? 0 : sceneFrame?.id === 'hissa' ? 1 : sceneFrame?.id === 'uppdragen' ? 1 - smooth(clamp((sceneFrame.seconds - .3) / .8, 0, 1)) : 0;
@@ -3512,8 +3516,9 @@ function buildGhost(): Group & { dispose(): void } {
   const group = new Group();
   const wood = new MeshStandardMaterial({ color: '#f3deb7', vertexColors: true, roughness: .61 });
   const dark = new MeshStandardMaterial({ vertexColors: true, roughness: .27 });
-  const red = new MeshStandardMaterial({ color: '#c8352b', roughness: 0.6 });
-  const paper = new MeshStandardMaterial({ color: '#c79a62', roughness: 0.9 });
+  const red = new MeshStandardMaterial({ vertexColors: true, roughness: .48 });
+  const paper = new MeshStandardMaterial({ vertexColors: true, roughness: .73 });
+  finish(wood, 'limewood');
   const body = new Mesh(ghostShape(), wood);
   group.add(body);
   for (const [i, z] of [-0.1, 0.1].entries()) {
@@ -3521,12 +3526,12 @@ function buildGhost(): Group & { dispose(): void } {
     eye.name = `ghost-eye-${i}`;
     eye.position.set(.207,.814,z * 1.65);
     eye.rotation.y = -Math.sign(z) * .68;
-    const shoe = new Mesh(rounded(.258,.116,.154,.052), red);
+    const shoe = new Mesh(ghostShoe(), red);
     shoe.name = i === 0 ? 'footL' : 'footR';
     shoe.position.set(0.05, 0.05, z * 1.3);
     group.add(eye, shoe);
   }
-  const bag = new Mesh(rounded(.16,.3,.26,.02), paper);
+  const bag = new Mesh(carvedPocket(), paper);
   bag.position.set(0.3, 0.5, 0);
   group.add(bag);
   let disposed = false;

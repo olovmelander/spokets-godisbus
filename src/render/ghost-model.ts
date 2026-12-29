@@ -10,6 +10,12 @@ import { createSway, softParts } from './rig';
 /** The model faces the camera (+z): a quarter turn this way faces it along the course (+x), as the stand-in does. */
 export const MODEL_TURN = Math.PI / 2;
 
+/** Face the direction of travel while keeping the front of the carving turned
+ * partly towards +Z, the camera. Authored poses and the bow still own their yaw. */
+export function chaseTurn(right: boolean, look: number) {
+  return (right ? -.53 : Math.PI + .53) + look;
+}
+
 /**
  * The ghost's two painted eyes: the parts the prologue's two strokes show, one each, and that a scene's blink squeezes.
  * Named parts keep the marks tied to the strokes without editing a pack.
