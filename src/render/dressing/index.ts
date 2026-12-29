@@ -40,12 +40,12 @@ export type { PlaceLook };
 /** Granskogen at noon: deep green and mossy gold, shafts of light, cool shade. */
 const FOREST: PlaceLook = {
   id: 'forest',
-  grade: { tint: [1.02, 1.0, 0.99], exposure: 1.08, contrast: 1.04, saturation: 1.03, vignette: 0.26, grain: 0.018 },
-  haze: { colour: '#b4c79a', near: 4, far: 62 },
-  sky: { top: '#2c4a44', middle: '#e6ebb0', bottom: '#587246', glow: '#fff8d2' },
-  hemisphere: { sky: '#cfe4ea', ground: '#61705b', intensity: 1.35 },
-  sun: { colour: '#ffe4bc', intensity: 3.25, from: [-7, 5, -4] },
-  fill: { colour: '#d6e6ff', intensity: 1.15 },
+  grade: { tint: [1.02, 1.0, 0.99], exposure: 1.06, contrast: 1.018, saturation: .98, vignette: 0.26, grain: 0.018 },
+  haze: { colour: '#87acac', near: 3, far: 48 },
+  sky: { top: '#25494b', middle: '#d3e5c4', bottom: '#436952', glow: '#fff8d2' },
+  hemisphere: { sky: '#badbe6', ground: '#556153', intensity: 1.37 },
+  sun: { colour: '#ffe0a2', intensity: 4.12, from: [-7, 5, -4] },
+  fill: { colour: '#c4e4ff', intensity: 1.05 },
   // A forest brook is humic: dark tea-brown, mirroring the forest (the reference brief, 6 November 2026).
   water: { colour: '#2c2618', opacity: 0.86 },
   tussock: '#9aa246',
@@ -54,11 +54,11 @@ const FOREST: PlaceLook = {
 /** Gården at ten in the morning: dew, bright greens, the first yellow leaves, and the red house in the sun. */
 const GARDEN: PlaceLook = {
   id: 'garden',
-  grade: { tint: [1.02, 1.0, 0.99], exposure: 1.05, contrast: 1.04, saturation: 1.03, vignette: 0.24, grain: 0.016 },
+  grade: { tint: [1.02, 1.0, 0.99], exposure: 1.04, contrast: 1.027, saturation: .98, vignette: 0.24, grain: 0.016 },
   haze: { colour: '#cfe2ea', near: 6, far: 80 },
   sky: { top: '#6fa9d8', middle: '#d9ecf4', bottom: '#b4d28e', glow: '#fff4c8' },
   hemisphere: { sky: '#dcecff', ground: '#7b8969', intensity: 1.35 },
-  sun: { colour: '#ffe8c4', intensity: 3.3, from: [-7, 4.5, -3.5] },
+  sun: { colour: '#ffe4b2', intensity: 3.74, from: [-7, 4.5, -3.5] },
   fill: { colour: '#dce9ff', intensity: 1.15 },
   water: { colour: '#4f9fc4', opacity: 0.78 },
   tussock: '#a9c05a',
@@ -67,11 +67,11 @@ const GARDEN: PlaceLook = {
 /** Myren in the late afternoon: a low gold sun over rust-red moss, dark pools, and silver mist. */
 const BOG: PlaceLook = {
   id: 'bog',
-  grade: { tint: [1.03, 1.0, 0.97], exposure: 1.05, contrast: 1.04, saturation: 1.03, vignette: 0.26, grain: 0.018 },
+  grade: { tint: [1.03, 1.0, 0.97], exposure: 1.04, contrast: 1.027, saturation: .98, vignette: 0.26, grain: 0.018 },
   haze: { colour: '#dccfb4', near: 5, far: 70 },
   sky: { top: '#93a9be', middle: '#f1dfb6', bottom: '#bfa878', glow: '#fff1c4' },
   hemisphere: { sky: '#e1e5e7', ground: '#7d7156', intensity: 1.3 },
-  sun: { colour: '#ffcf88', intensity: 3.5, from: [-8, 3.2, -4] },
+  sun: { colour: '#ffcb81', intensity: 3.88, from: [-8, 3.2, -4] },
   fill: { colour: '#dce5f6', intensity: 1.1 },
   water: { colour: '#34423f', opacity: 0.9 },
   tussock: '#a3ae8c',
@@ -85,7 +85,7 @@ const MOUNTAIN: PlaceLook = {
   sky: { top: '#6a78ae', middle: '#f7b78c', bottom: '#c98c74', glow: '#ffe2b4' },
   // A top face sees the zenith, not the horizon: the sky's light is cool, and only the sun is warm.
   hemisphere: { sky: '#c9d2f4', ground: '#8a6f78', intensity: 1.5 },
-  sun: { colour: '#ffb884', intensity: 3.2, from: [-8, 2.6, -3] },
+  sun: { colour: '#ffb984', intensity: 3.84, from: [-8, 2.6, -3] },
   fill: { colour: '#d8e0ff', intensity: 1.2 },
   water: { colour: '#4f7f9c', opacity: 0.8 },
   tussock: '#b9b08a',
@@ -112,7 +112,7 @@ const HOME: PlaceLook = {
   sky: { top: '#d9c8a6', middle: '#f0e2c4', bottom: '#b79f78', glow: '#fff4d2' },
   hemisphere: { sky: '#fff0d8', ground: '#8a7250', intensity: 1.3 },
   sun: { colour: '#ffe0aa', intensity: 3.0, from: [-7, 5, -3] },
-  fill: { colour: '#e2eaff', intensity: 1.1 },
+  fill: { colour: '#d7eaff', intensity: 1.28 },
   water: { colour: '#4f9fc4', opacity: 0.78 },
   tussock: '#b9a07e',
 };
@@ -124,7 +124,7 @@ const VILLAGE: PlaceLook = {
   haze: { colour: '#d8dde6', near: 8, far: 95 },
   sky: { top: '#7fa6d6', middle: '#dfe8f2', bottom: '#b8b4ac', glow: '#fff0cc' },
   hemisphere: { sky: '#e6eefc', ground: '#6e6a66', intensity: 1.25 },
-  sun: { colour: '#ffe2b0', intensity: 3.4, from: [-8, 3.4, -4] },
+  sun: { colour: '#ffdfab', intensity: 3.85, from: [-8, 3.4, -4] },
   fill: { colour: '#dce8ff', intensity: 1.1 },
   water: { colour: '#4a5a6a', opacity: 0.85 },
   tussock: '#9a9a96',

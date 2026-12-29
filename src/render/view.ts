@@ -24,11 +24,12 @@ import { holdCarving } from './carrying';
 import { createNorrskenRescue, ghostHoldAt, heaveAt, rescueCarryPose } from './norrsken-rescue';
 import { createBagReturn } from './norrsken-bag';
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
   DepthTexture, DynamicDrawUsage, ExtrudeGeometry, Fog, Group, HalfFloatType, HemisphereLight, InstancedMesh, LatheGeometry, Mesh,
   Float32BufferAttribute, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NeutralToneMapping, Object3D, OctahedronGeometry, PerspectiveCamera, Quaternion, PlaneGeometry, PointLight,
   Scene, Shape, SphereGeometry, TorusGeometry, UnsignedIntType, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
+import { carvedPocket, finish, ghostEye, ghostShape, ghostShoe } from './rehearsal';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Reaction } from '../app/pointing';
@@ -73,7 +74,7 @@ import { createLightShafts } from './light-shafts';
 import { createWater, waterKind } from './water';
 import { createCharacterShadows } from './character-shadows';
 import { createRimLight } from './rim-light';
-import { chooseTier, maxResolutionSteps, pixelRatioFor, type Tier } from './quality';
+import { chooseTier, hasLens, hasSunShadows, maxResolutionSteps, pixelRatioFor, type Tier } from './quality';
 import { cameraIntent } from '../sim/camera-intent';
 import { songGlitter } from './song-glitter';
 import { createEpilogueStage } from './epilogue-stage';
@@ -104,7 +105,7 @@ import { familyShot } from './family-shot';
 import { buildGhostLace, letDown } from './ghost-lace';
 import { broughtDown, buildJayLichen } from './jay-lichen';
 import { buildVerbMarks } from './verb-marks';
-import { MODEL_TURN, blinkEyes, createGhostMotion, eyeNodes } from './ghost-model';
+import { MODEL_TURN, blinkEyes, chaseTurn, createGhostMotion, eyeNodes } from './ghost-model';
 import { windAt, type Blow } from './wind';
 import { layRich, seeRich } from './rich';
 import { droppedBag, prologuePose, type PrologueFrame } from '../sim/prologue';
@@ -199,7 +200,7 @@ export interface ViewInfo {
   assetTextures: TextureOwnershipInfo;
   /** The "role" custom properties set in Blender, read back from the models. */
   roles: string[];
-  shadows: { characters: number; contact: boolean; mapSize: number; casters: number };
+  shadows: { characters: number; contact: boolean; mapSize: number; casters: number; articulated: number };
 }
 
 /** What the picture is drawn from: two simulation states and what has been reached and collected. */
@@ -340,7 +341,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
   if (outputPass) outputPass.renderToScreen = true;
   let hdr: { scene: WebGLRenderTarget; grade: WebGLRenderTarget } | null = null;
   // High glows; Mid does not.
-  gradePass?.setGlow(tier === 'high' ? GLOW_ON_HIGH : 0);
+  gradePass?.setGlow(hasSunShadows(tier) ? GLOW_ON_HIGH : 0);
   // The film's look on Mid and High, where the grade is a pass of its own (./grade.ts).
   gradePass?.setCinema(CINEMA);
   // The close detail of ground, bark, granite and boards: Mid and High only (./ground-detail.ts).
@@ -364,14 +365,14 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
   const sun = new DirectionalLight(place?.sun.colour ?? '#ffe1ae', place?.sun.intensity ?? 2.4);
   sun.position.set(...(place?.sun.from ?? ([-6, 5, 8] as const)));
   scene.add(sun);
-  const rimLight = createRimLight(sun);
+  const rimLight = createRimLight(sun, chapter);
   // A place's sun stands behind the scene, so a faint light from the camera's side lifts the faces. It is
   // there in greybox too, dark, so that every chapter uses the same shaders.
   const fill = new DirectionalLight(place?.fill.colour ?? '#ffffff', place?.fill.intensity ?? 0);
   fill.position.set(4, 3, 10);
   scene.add(fill);
   const dressing = place ? dress(chapter, place, life) : null;
-  const skyPicture = createSky(dressing?.background ?? null, sky);
+  const skyPicture = createSky(dressing?.background ?? null, sky, place ?? undefined);
   scene.add(skyPicture);
   if (dressing) {
     dressing.group.name = 'dressing';
@@ -907,7 +908,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
         const placed = stage.replace(who, model);
         wardrobeFor(stage.actors.get(who)!.rig, who, manifest);
         const height = stage.actors.get(who)!.rig.height;
-        if (placed) characterShadows.add({ object: placed, height, radius: .45 * height / 5.2,
+        if (placed) characterShadows.add({ object: placed, articulated: true, height, radius: .45 * height / 5.2,
           active: () => placed.parent !== null && placed.visible });
         if (!models.includes(`private/${who}`)) models.push(`private/${who}`);
         modelInstallations++;
@@ -941,7 +942,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
           if (chapter.id === 'myren' && who === 'mamma') one.braidTip = braidTip(model);
           stand.prop!.group.clear();
           stand.prop!.group.add(rig.group);
-          characterShadows.add({ object: rig.group, height: rig.height, radius: .45 * rig.height / 5.2,
+          characterShadows.add({ object: rig.group, articulated: true, height: rig.height, radius: .45 * rig.height / 5.2,
             groundY: () => chapter.id === 'norrsken' && homeJourney && who === 'pappa'
               ? playerGroundY : stand.prop!.group.position.y });
           if (!models.includes(`private/${who}`)) models.push(`private/${who}`);
@@ -957,8 +958,8 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
   let playerGroundY = chapter.spawn.y;
   let ghostGroundY = chapter.ghost?.[0]?.at.y ?? 0;
   let ghostStaged = false;
-  characterShadows.add({ object: elof.group, height: 1, radius: .31, groundY: () => playerGroundY });
-  characterShadows.add({ object: ghostPlace, height: 1, radius: .36, active: () => !ghostStaged, groundY: () => ghostGroundY });
+  characterShadows.add({ object: elof.group, articulated: true, height: 1, radius: .31, groundY: () => playerGroundY });
+  characterShadows.add({ object: ghostPlace, articulated: true, height: 1, radius: .36, active: () => !ghostStaged, groundY: () => ghostGroundY });
   characterShadows.add({ object: helper.actor, height: ghostHelps ? 1 : .7, radius: .3,
     groundY: () => Math.min(helper.actor.position.y, heightOfGroundAt(chapter, helper.actor.position.x)) });
   if (chapter.follower && follower.group.children[0]) characterShadows.add({ object: follower.group.children[0], height: 1, radius: .3 });
@@ -966,7 +967,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
   for (const stand of stands) {
     const model = stand.prop!.group.children[0]!;
     const height = heightOf(personFor(stand.word)!);
-    characterShadows.add({ object: model, height, radius: .45 * height / 5.2,
+    characterShadows.add({ object: model, articulated: true, height, radius: .45 * height / 5.2,
       active: () => model.parent === stand.prop!.group && stand.prop!.group.visible,
       groundY: () => chapter.id === 'norrsken' && homeJourney && personFor(stand.word) === 'pappa'
         ? playerGroundY : stand.prop!.group.position.y });
@@ -975,7 +976,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
   // its shadow while it is drawn. A model from Blender that takes a figure's place brings its own.
   for (const actor of stage.actors.values()) {
     const body = actor.rig.group;
-    characterShadows.add({ object: body, height: actor.rig.height, radius: .45 * actor.rig.height / 5.2,
+    characterShadows.add({ object: body, articulated: true, height: actor.rig.height, radius: .45 * actor.rig.height / 5.2,
       active: () => body.parent !== null && body.visible });
   }
   for (const thing of things) {
@@ -1021,6 +1022,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
       renderer.setDrawingBufferSize(width, height, pixelRatio);
       resizes++;
     }
+    rimLight.setDetail(hasLens(tier), hasSunShadows(tier));
     if (tier === 'low') {
       hdr?.scene.dispose();
       hdr?.grade.dispose();
@@ -1035,12 +1037,13 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
       gradePass?.setSize(canvas.width, canvas.height);
     }
     // The lens's depth of field on Mid and High; Mid gathers from fewer points (./depth-blur.ts).
-    depthBlur?.setSize(canvas.width, canvas.height, tier !== 'low', tier === 'high');
-    contactShade?.setSize(canvas.width, canvas.height, tier !== 'low', tier === 'high');
-    bloom?.setSize(canvas.width, canvas.height, tier === 'high');
-    lightShafts?.setSize(canvas.width, canvas.height, tier !== 'low');
+    depthBlur?.setSize(canvas.width, canvas.height, hasLens(tier), hasSunShadows(tier), tier === 'ultra');
+    contactShade?.setSize(canvas.width, canvas.height, hasLens(tier), hasSunShadows(tier), tier === 'ultra');
+    bloom?.setSize(canvas.width, canvas.height, hasSunShadows(tier));
+    lightShafts?.setSize(canvas.width, canvas.height, hasLens(tier));
     water.setSize(canvas.width, canvas.height, tier);
     camera.aspect = width / height;
+    skyPicture.clouds?.(camera.aspect, hasSunShadows(tier));
     // Elof is about 78 px tall on a phone held sideways, and the view is never narrower than 6 EL.
     const elofPx = clamp(height * 0.2, 75, 140);
     viewHeight = Math.max(height / elofPx, 6 / camera.aspect);
@@ -1246,7 +1249,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
       characterShadows.prepareReceivers();
       rimLight.apply(scene);
       materialGrade.apply(scene);
-      for (const lift of lifts) lift.patch?.(scene);
+      for (const lift of lifts) lift.patch?.(scene, tier);
       // What only Mid and High draw (./rich.ts) is laid here, so that a model which arrived late is laid too.
       layRich(scene);
       // What the water mirrors as it is (./water.ts): him, what he rides and carries, the ghost, the family, the candy
@@ -1290,6 +1293,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
         if (!inEndingShot) depthBlur?.render(renderer, hdr.scene, camera, sharpDeep, { texture: shade, strength: SHADE_STRENGTH }, camera.position.z + focusBack);
         gradePass.setDepthBlur(inEndingShot ? null : depthBlur?.texture ?? null, hdr.scene.depthTexture, camera.near, camera.far, camera.position.z + focusBack, sharpDeep);
         lightShafts?.render(renderer, hdr.scene, camera, scene, gradePass, warm > 0);
+        gradePass.layers.set(camera, chapter.place ?? 'home', tier, DAPPLE_CLOCK.value, scene.backgroundIntensity, !!chapter.storm);
         gradePass.render(renderer, hdr.grade, hdr.scene);
         outputPass.render(renderer, hdr.grade, hdr.grade, 0, false);
       }
@@ -1694,8 +1698,8 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
     gradePass?.setForeShade(CINEMA * (chapter.storm ? 0.35 : 1) * (1 - 0.7 * darkness));
     // Sunlight through the leaves on the forest floor and the lawn, by day, out of the storm (./ground-detail.ts).
     // On High the crowns cast the dappled light for real (./canopy.ts); on Mid the ground paints it.
-    DAPPLE.value = dappled && tier === 'mid' ? 1 - darkness : 0;
-    CANOPY.on.value = dappled && tier === 'high' ? 1 - darkness : 0;
+    DAPPLE.value = dappled && (tier === 'mid' || tier === 'phone') ? 1 - darkness : 0;
+    CANOPY.on.value = dappled && hasSunShadows(tier) ? 1 - darkness : 0;
     if (!calmStory) DAPPLE_CLOCK.value = clock;
     // Out in the storm the ground is wet, and where it is looked along it gives back the sky (./ground-detail.ts).
     GROUND_WET.value = wetOutside ? 1 : 0;
@@ -2095,7 +2099,7 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
       const thanks = chapter.id === 'granskog' ? ghostThanks(sceneFrame, calmStory) : null;
       // 0 faces along the course; a half turn faces back at him.
       const wanted = reaction?.kind === 'ghost' ? -Math.PI / 2 : thanks ? Math.PI + thanks.turn
-        : (hopping || x > ghostState.x ? 0.4 : Math.PI - 0.4) + ghostLook;
+        : chaseTurn(hopping || x > ghostState.x, ghostLook);
       const ghostDelta = wanted - ghostTurn;
       ghostTurn += Math.atan2(Math.sin(ghostDelta), Math.cos(ghostDelta)) * ease(7, dt);
       const awake = !chapter.prologue || flags.has('blink');
@@ -2192,11 +2196,13 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
     }
     // Carried before it: in a scene it may face the camera, and the bag goes with its front.
     if (directions.ghost) stolenBag.position.set(Math.cos(ghostTurn) * .48, .18, -Math.sin(ghostTurn) * .4 - .05);
+    else if (!chapter.prologue) stolenBag.position.set(Math.cos(ghostTurn) * .525, .16, -.09 - Math.sin(ghostTurn) * .38);
     else stolenBag.position.set(Math.cos(ghostTurn) * .48, .18, -.18 + Math.sin(ghostTurn) * .25);
     // Mamma's joke: the ghost drops the bag as it drops, and it lies on its side apart from it (../sim/prologue.ts).
     const dropped = chapter.prologue && prologue ? droppedBag(chapter.prologue, prologue, stolenBag.position) : null;
     if (dropped) stolenBag.position.set(dropped.x, dropped.y, dropped.z);
-    stolenBag.rotation.set(0, ghostTurn * (1 - (dropped?.out ?? 0)), dropped?.tilt ?? 0);
+    const bagTurn = directions.ghost || chapter.prologue ? ghostTurn : .32 * Math.cos(ghostTurn);
+    stolenBag.rotation.set(0, bagTurn * (1 - (dropped?.out ?? 0)), dropped?.tilt ?? 0);
     // Norrskenet's pull: it has the lace's end in front of it, and the bag on its back (./norrsken-rescue.ts); the
     // trägubbe out, it takes the bag round in front again.
     const bagBack = !rescue ? 0 : sceneFrame?.id === 'hissa' ? 1 : sceneFrame?.id === 'uppdragen' ? 1 - smooth(clamp((sceneFrame.seconds - .3) / .8, 0, 1)) : 0;
@@ -2647,13 +2653,12 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
     setTier(next) {
       const chosen = chooseTier(next, hdrAvailable);
       if (tier === chosen) return;
-      const changesPipeline = (tier === 'low') !== (chosen === 'low') || tier === 'high' || chosen === 'high';
       tier = chosen;
       seeRich(camera, tier);
       characterShadows.setTier(tier);
       materialGrade.setEnabled(tier === 'low');
       resolutionSteps = 0;
-      gradePass?.setGlow(tier === 'high' ? GLOW_ON_HIGH : 0);
+      gradePass?.setGlow(hasSunShadows(tier) ? GLOW_ON_HIGH : 0);
       CLOSE_DETAIL.value = tier === 'low' ? 0 : 1;
       gradePass?.setSmoothEdges(tier !== 'low' && edgesHere);
       resize();
@@ -2661,10 +2666,8 @@ export function createView(canvas: HTMLCanvasElement, chapter: ChapterData, aske
       gpu?.resetPeaks();
       // Low and HDR need different material variants. Compile against their actual play targets before
       // the paused settings handler returns. Entering High also warms its half-resolution depth, bloom and water passes.
-      if (changesPipeline) {
-        warm = 2;
-        if (hasFrame) while (warm > 0) draw();
-      }
+      warm = 2;
+      if (hasFrame) while (warm > 0) draw();
     },
     setResolutionSteps(steps) {
       const next = Math.min(maxResolutionSteps(maxPixelRatio), Math.max(0, Math.floor(steps)));
@@ -3511,23 +3514,24 @@ function heightOfGroundAt(chapter: ChapterData, x: number): number {
  */
 function buildGhost(): Group & { dispose(): void } {
   const group = new Group();
-  const wood = new MeshStandardMaterial({ color: '#e3cfa4', roughness: 0.75 });
-  const dark = new MeshStandardMaterial({ color: '#1c1a18', roughness: 0.3 });
-  const red = new MeshStandardMaterial({ color: '#c8352b', roughness: 0.6 });
-  const paper = new MeshStandardMaterial({ color: '#c79a62', roughness: 0.9 });
-  const body = new Mesh(new CapsuleGeometry(0.27, 0.42, 6, 14), wood);
-  body.position.y = 0.6;
+  const wood = new MeshStandardMaterial({ color: '#f3deb7', vertexColors: true, roughness: .61 });
+  const dark = new MeshStandardMaterial({ vertexColors: true, roughness: .27 });
+  const red = new MeshStandardMaterial({ vertexColors: true, roughness: .48 });
+  const paper = new MeshStandardMaterial({ vertexColors: true, roughness: .73 });
+  finish(wood, 'limewood');
+  const body = new Mesh(ghostShape(), wood);
   group.add(body);
   for (const [i, z] of [-0.1, 0.1].entries()) {
-    const eye = new Mesh(new SphereGeometry(0.045, 10, 8), dark);
+    const eye = new Mesh(ghostEye(Math.sign(z)), dark);
     eye.name = `ghost-eye-${i}`;
-    eye.position.set(0.235, 0.82, z);
-    const shoe = new Mesh(new BoxGeometry(0.24, 0.1, 0.14), red);
+    eye.position.set(.207,.814,z * 1.65);
+    eye.rotation.y = -Math.sign(z) * .68;
+    const shoe = new Mesh(ghostShoe(), red);
     shoe.name = i === 0 ? 'footL' : 'footR';
     shoe.position.set(0.05, 0.05, z * 1.3);
     group.add(eye, shoe);
   }
-  const bag = new Mesh(new BoxGeometry(0.16, 0.3, 0.26), paper);
+  const bag = new Mesh(carvedPocket(), paper);
   bag.position.set(0.3, 0.5, 0);
   group.add(bag);
   let disposed = false;

@@ -33,9 +33,9 @@ export interface PlaceAir {
 
 /** Strong in the forest, medium through the garden's birches, soft over the bog and in the village, low in the evening. */
 export const AIR: Record<PlaceId, PlaceAir> = {
-  forest: { shafts: 2.4, colour: '#fff0c4', cut: [0.3, 0.85], haze: [6, 70, 0.14, 0.07], thins: 5 },
-  garden: { shafts: 1.3, colour: '#fff6dc', cut: [0.45, 1.05], haze: [8, 90, 0.1, 0.05], thins: 6 },
-  bog: { shafts: 0.9, colour: '#fff2dc', cut: [0.55, 1.15], haze: [5, 70, 0.16, 0.08], thins: 3 },
+  forest: { shafts: 2.4, colour: '#fff0c4', cut: [0.3, 0.85], haze: [2, 35, 0.27, 0.12], thins: 5 },
+  garden: { shafts: 1.3, colour: '#fff6dc', cut: [0.45, 1.05], haze: [5, 65, 0.18, 0.065], thins: 6 },
+  bog: { shafts: 0.9, colour: '#fff2dc', cut: [0.55, 1.15], haze: [3, 54, 0.19, 0.08], thins: 3 },
   mountain: { shafts: 0.7, colour: '#fdecda', cut: [0.6, 1.15], haze: [9, 95, 0.12, 0.04], thins: 9 },
   dusk: { shafts: 0.55, colour: '#e6e0f4', cut: [0.2, 0.7], haze: [8, 85, 0.1, 0.05], thins: 8 },
   village: { shafts: 0.8, colour: '#fff4dc', cut: [0.45, 1.1], haze: [8, 95, 0.08, 0.05], thins: 8 },
@@ -51,7 +51,7 @@ export const PAINTED_SUN: Partial<Record<PlaceId, readonly [number, number]>> = 
 /** The moon in the storm's eye: cool rays from where it stands in the sky. */
 export const MOON = { shafts: 0.45, colour: '#d6e0ff', cut: [0.2, 0.6] as const };
 /** Low, Mid and High draw this share of every count (plan §6.5). */
-export const SHARE = { low: 0.3, mid: 0.6, high: 1 } as const;
+export const SHARE = { low: 0.3, phone: 0.45, mid: 0.6, high: 1, ultra: 1 } as const;
 /** On Mid and High the cards stand under the god rays, and show less of their own. */
 const UNDER_RAYS = 0.72;
 
@@ -64,7 +64,7 @@ export function makeAir({ chapter, scene, sun, place, dressing }: ExtraContext):
   const storm = chapter.storm;
   const fog = scene.fog as Fog | null;
   const ask: AirAsk = {
-    strength: 0, colour: new Color(own.colour), from: sun.position, at: null, cut: new Vector2(...own.cut),
+    strength: 0, colour: new Color(own.colour), from: sun.position.clone().sub(sun.target.position), at: null, cut: new Vector2(...own.cut),
     screen: PAINTED_SUN[chapter.place] && !storm ? new Vector2(PAINTED_SUN[chapter.place]![0], 1 - PAINTED_SUN[chapter.place]![1]) : null,
     haze: fog?.color ?? new Color(place.haze.colour), hazeShape: new Vector4(...own.haze), ground: heightAt(chapter, chapter.spawn.x), thins: own.thins,
   };
@@ -106,7 +106,7 @@ export function makeAir({ chapter, scene, sun, place, dressing }: ExtraContext):
         mood.storm = raging;
         mood.calm = calm;
         mood.day = storm ? calm : 1 - dark;
-        mood.light = mood.day * (tier === 'low' ? 1 : UNDER_RAYS);
+        mood.light = mood.day * (tier === 'low' || tier === 'phone' ? 1 : UNDER_RAYS);
       }
     },
   };

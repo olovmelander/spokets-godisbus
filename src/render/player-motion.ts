@@ -1,4 +1,5 @@
-import { BoxGeometry, CapsuleGeometry, ConeGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
+import { finish, tinted, playerBoot, playerHair, playerHand, playerHead, playerJeans, playerPack, playerTrunk, rounded } from './rehearsal';
+import { CapsuleGeometry, ConeGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { CLIMB_SPEED, JUMP_SPEED, RUN_AFTER, RUN_SPEED } from '../sim/constants';
 import type { PlayerState } from '../sim/types';
 import { blendPose, createSway, JOINTS, STANDING, type Legs, type Pose } from './rig';
@@ -868,29 +869,30 @@ export function createPlayerStandIn() {
   body.position.y = 0.4;
   group.add(figure); figure.add(body);
   const material = (color: string) => new MeshStandardMaterial({ color, roughness: 0.9 });
-  const shirt = material('#9db9e3'), jeans = material('#2f4b7c'), boot = material('#6b4a2e');
-  const skin = material('#f2cba8'), hair = material('#ecc967');
+  const paint = () => new MeshStandardMaterial({ vertexColors: true, roughness: .8 });
+  const shirt = paint(), jeans = material('#415e88'), boot = paint(), skin = paint(), hair = paint();
   const leg = (z: number) => {
     const hip = new Group(), knee = new Group(), ankle = new Group();
     hip.position.set(0, 0.4, z); knee.position.y = -0.19; ankle.position.y = -0.165;
-    const thigh = new Mesh(new BoxGeometry(0.12, 0.17, 0.12), jeans); thigh.position.y = -0.105;
-    const shin = new Mesh(new BoxGeometry(0.12, 0.15, 0.12), jeans); shin.position.y = -0.085;
-    const foot = new Mesh(new BoxGeometry(0.2, 0.09, 0.13), boot); foot.position.x = 0.035;
+    const thigh = new Mesh(rounded(.144,.21,.139,.058), jeans); thigh.position.y = -0.105;
+    const shin = new Mesh(playerJeans(), boot); shin.position.y = -0.085;
+    const foot = new Mesh(playerBoot(), boot); foot.position.x = 0.035;
     ankle.add(foot); knee.add(shin, ankle); hip.add(thigh, knee); figure.add(hip);
     return { hip, knee, ankle, foot };
   };
   const legs = [leg(-0.075), leg(0.075)];
-  const torso = new Mesh(new CapsuleGeometry(0.15, 0.16, 6, 14), shirt); torso.position.y = 0.14;
-  const head = new Mesh(new SphereGeometry(0.19, 20, 14), skin); head.position.y = 0.41;
+  finish(shirt, 'cotton');
+  const torso = new Mesh(playerTrunk(), shirt); torso.position.y = 0.14;
+  const head = new Mesh(playerHead(), skin); head.position.y = 0.41;
   head.name = 'player-head';
-  const hairTop = new Mesh(new SphereGeometry(0.2, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
+  const hairTop = new Mesh(playerHair(), hair);
   hairTop.position.set(-0.012, 0.43, 0);
-  const fringe = new Mesh(new ConeGeometry(0.075, 0.18, 8), hair); fringe.position.set(0.13, 0.585, 0); fringe.rotation.z = -0.85;
-  const backpack = new Mesh(new BoxGeometry(0.13, 0.24, 0.22), material('#6f6a40')); backpack.position.set(-0.19, 0.16, 0);
+  const fringe = new Mesh(tinted(new ConeGeometry(.065,.156,12), '#ffe092'), hair); fringe.position.set(0.13, 0.585, 0); fringe.rotation.z = -0.85;
+  const backpack = new Mesh(playerPack(), paint()); backpack.position.set(-0.19, 0.16, 0);
   const neck = new Group(); neck.position.y = 0.3;
   for (const part of [head, hairTop, fringe]) { part.position.y -= 0.3; neck.add(part); }
   // A mouth on the front of his head, which opens as he speaks (./talk.ts): nothing of it while it is shut. Dark as his boots.
-  const mouth = new Mesh(new SphereGeometry(0.05, 10, 6), boot);
+  const mouth = new Mesh(tinted(new SphereGeometry(.05,10,6), '#59282a'), boot);
   mouth.name = 'player-mouth';
   mouth.position.set(0.176, 0.045, 0);
   drawnWhile(mouth, false);
@@ -901,8 +903,8 @@ export function createPlayerStandIn() {
   const arm = (z: number) => {
     const shoulder = new Group(), elbow = new Group();
     shoulder.position.set(0.02, 0.245, z); elbow.position.y = -0.145;
-    const upper = new Mesh(new CapsuleGeometry(0.045, 0.055, 4, 8), shirt); upper.position.y = -0.0725;
-    const lower = new Mesh(new CapsuleGeometry(0.045, 0.055, 4, 8), shirt); lower.position.y = -0.0725;
+    const upper = new Mesh(tinted(new CapsuleGeometry(.057,.077,4,10)), shirt); upper.position.y = -0.0725;
+    const lower = new Mesh(playerHand(), shirt); lower.position.y = -0.0725;
     elbow.add(lower); shoulder.add(upper, elbow); body.add(shoulder);
     return { shoulder, elbow };
   };
@@ -971,8 +973,10 @@ export function createPlayerStandIn() {
     },
     hand(side: 0 | 1, out: Vector3) { return arms[side]!.elbow.localToWorld(out.copy(handTip)); },
     mouth(out: Vector3) { return mouth.getWorldPosition(out); },
-    /** His mouth open (0 shut, 1 wide) and round; the stand-in has no lids to close. */
-    face(open: number, round: number, _lids: number) {
+    /** The blink and mouth follow the same cues as the installed model. */
+    face(open: number, round: number, lids: number) {
+      head.morphTargetInfluences![0] = lids;
+      head.morphTargetInfluences![1] = Math.min(1, Math.max(0, open * 30));
       mouth.scale.set(0.25, Math.max(1e-3, 0.5 * open), 1 - 0.35 * round);
       drawnWhile(mouth, open > 0.01);
     },

@@ -1,6 +1,7 @@
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3, type BufferGeometry } from 'three';
+import { Color, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Object3D, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { barkDetail } from './bark-detail';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { barkDetail, barky, PLANK, POST } from './bark-detail';
 import { kneeling } from './acting';
 import { STANDING, type Legs, type Pose } from './rig';
 
@@ -18,12 +19,34 @@ export function mammaPathZ(x: number): number {
 export function mammaSteps(): Group {
   const group = new Group();
   group.name = 'mamma-boardwalk-steps';
-  const timber = new MeshStandardMaterial({ color: '#a08b69', roughness: .94 }); barkDetail(timber);
+  const timber = new MeshStandardMaterial({ vertexColors: true, roughness: .94 });
+  barkDetail(timber);
   const parts: BufferGeometry[] = [];
+  function beam(shape: BufferGeometry, grain: number, colour: string) {
+    const points = shape.getAttribute('position');
+    const ink = new Color(colour), tint = new Float32BufferAttribute(new Float32Array(points.count * 3), 3);
+    for (let k = 0; k < points.count; k++) {
+      // Damp toes by the peat, sun-bleached tops and dark undersides.
+      const light = grain === POST ? .55 + .45 * Math.min(1, points.getY(k) * 1.6)
+        : .93 + .25 * shape.getAttribute('normal').getY(k);
+      tint.setXYZ(k, ink.r * light, ink.g * light, ink.b * light);
+    }
+    parts.push(barky(shape.setAttribute('color', tint), grain));
+  }
   for (let i = 0; i < 7; i++) {
     const height = (i + 1) * (2.35 / 7), x = 97.55 + i * .72;
-    parts.push(new BoxGeometry(.75, .14, 1.5).translate(x, height - .07, -1.35));
-    for (const z of [-1.85, -.85]) parts.push(new BoxGeometry(.14, height - .14, .14).translate(x, (height - .14) / 2, z));
+    for (const [k, tone] of ['#ad926c', '#9c866d', '#a88b62'].entries()) {
+      beam(new RoundedBoxGeometry(.75,.14,.495,1,.021).translate(x,height - .07,-.85 - k * .5), PLANK, tone);
+    }
+    for (const z of [-1.85, -.85]) {
+      beam(new RoundedBoxGeometry(.14,height - .14,.14,1,.014).translate(x,(height - .14) / 2,z), POST, '#937351');
+    }
+    // A crosspiece right underneath the treads and two dark coach bolts.
+    beam(new RoundedBoxGeometry(.17,.094,1.42,1,.014).translate(x,height - .187,-1.35), PLANK, '#735844');
+    for (const dx of [-.26, .26]) {
+      beam(new CylinderGeometry(.024,.031,.018,8).toNonIndexed().rotateX(Math.PI / 2)
+        .translate(x + dx, height - .074, -.604), 0, '#4e3e32');
+    }
   }
   group.add(new Mesh(mergeGeometries(parts), timber));
   for (const part of parts) part.dispose();

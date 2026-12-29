@@ -17,7 +17,7 @@ import { PALED, dewy } from './surface';
  */
 
 /** How many of a chapter's beads each tier shows. */
-const SHARE = { low: 0, mid: 0.6, high: 1 } as const;
+const SHARE = { low: 0, phone: 0.45, mid: 0.6, high: 1, ultra: 1 } as const;
 /** How far a blade's tip moves with the wind, as a share of its height (KIT.grass and KIT.lawn sway by 0.07). */
 const BLADE = 0.07;
 const MAX = 2400;

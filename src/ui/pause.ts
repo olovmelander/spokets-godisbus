@@ -71,7 +71,8 @@ export function createPause(doc: Document, handlers: PauseHandlers): Pause {
   let entry: PausePage = 'home';
   let settingsScroll = 0;
   const graphics: Record<Graphics, HTMLButtonElement> = {
-    auto: byId('graphicsAuto'), low: byId('graphicsLow'), mid: byId('graphicsMid'), high: byId('graphicsHigh'),
+    auto: byId('graphicsAuto'), low: byId('graphicsLow'), phone: byId('graphicsPhone'),
+    mid: byId('graphicsMid'), high: byId('graphicsHigh'), ultra: byId('graphicsUltra'),
   };
   /** Each sound: its pips, the switch that mutes it, and its row. */
   const sounds: Record<Volume, { pips: HTMLElement; on: Switch; row: HTMLElement }> = {

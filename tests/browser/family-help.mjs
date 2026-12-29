@@ -76,8 +76,14 @@ try {
         foot: actor.children[0].boundingBox.min.y, player: { ...sim.curr } });
       window.probe = { draw, snapshot, sim }; return snapshot();
     }, { course, x, y, who, flags, tier });
-    // Seventeen parts and the mouth that speaks (src/render/talk.ts), in the one draw.
-    check(`${name}: the named relative has articulated arms and legs in one instanced draw`, shown.visible && shown.meshes === 1 && shown.instances === 18);
+    // The original 17 parts, eight face and shirt details, seven joint fills and the speaking mouth.
+    check(`${name}: the detailed relative is visible in one instanced draw`,
+      shown.visible && shown.meshes === 1 && shown.instances === 17 + 8 + 7 + 1);
+    // createRehearsalRig keeps the six arm and six leg segments in slots 5 through 16.
+    // Read their individual translations, so a collapsed limb cannot pass on part count alone.
+    const limbs = Array.from({ length: 12 }, (_, i) => shown.pose.slice(16 * (5 + i) + 12, 16 * (5 + i) + 15));
+    check(`${name}: the arms and legs have distinct joint positions`,
+      limbs.every(at => at.length === 3 && at.every(Number.isFinite)) && new Set(limbs.map(at => at.join(','))).size === 12);
     check(`${name}: the helper's head and feet fit the shared composition`, shown.corners.every(([x,y]) => Math.abs(x) < 1 && Math.abs(y) < 1));
     if (course === 'norrsken') check(`${name}: all four relatives fit the reunion shot`, shown.family.length === 4 && shown.family.map(a=>a.who).sort().join(',') === 'bertil,mamma,moa,pappa' && shown.family.every((a) => a.visible && a.corners.every(([x,y]) => Math.abs(x)<1 && Math.abs(y)<1)));
     const paused = await page.evaluate(() => { const p=window.probe; for(let i=0;i<20;i++)p.draw(0); return p.snapshot(); });

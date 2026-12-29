@@ -91,8 +91,10 @@ try {
       return read();
     };
     const reddened = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if ((b[i] - b[i + 1]) - (a[i] - a[i + 1]) > 20) n++; return n; };
+    const unmirroredPhone = drawNear('phone'), unmirroredUltra = drawNear('ultra');
     const unmirrored = drawNear('mid'), unmirroredHigh = drawNear('high'), unmirroredLow = drawNear('low');
     water.mirrorNear(scene, [box]);
+    const nearPhone = drawNear('phone'), nearUltra = drawNear('ultra');
     const nearMid = drawNear('mid'), nearHigh = drawNear('high'), nearLow = drawNear('low');
     const nearOff = !water.mirroringNear;
     scene.remove(box);
@@ -124,6 +126,7 @@ try {
     return {
       flow: difference(high, changed), midDetail: difference(low, mid), refract: difference(mid, high),
       paused: difference(high, pause), caustics: difference(plainFloor, causticFloor), refractionOff, nearOff, rings,
+      nearPhone: reddened(unmirroredPhone, nearPhone), nearUltra: reddened(unmirroredUltra, nearUltra),
       nearMid: reddened(unmirrored, nearMid), nearHigh: reddened(unmirroredHigh, nearHigh), nearLow: reddened(unmirroredLow, nearLow),
       bloomNear: glow[near] > dark[near], bloomFar: glow[far] === dark[far], bloomSize, bloomOff: bloom.texture === null,
     };
@@ -135,6 +138,7 @@ try {
   check('High bloom spreads only near HDR highlights at half resolution', numerical.bloomNear && numerical.bloomFar && String(numerical.bloomSize) === '96,96');
   check('a ring spreads where something touches the water, and is gone again', numerical.rings.spread > 1000 && numerical.rings.gone === 0);
   check('Mid and High mirror what is near the water as it is; Low does not', numerical.nearMid > 40 && numerical.nearHigh > 40 && numerical.nearLow === 0);
+  check('Ultra reflects nearby figures and Phone skips the mirror camera', numerical.nearUltra > 40 && numerical.nearPhone === 0);
   check('unused water and bloom targets are released on lower tiers', numerical.refractionOff && numerical.bloomOff && numerical.nearOff);
   await probe.close();
   for (const course of ['granskog', 'myren']) for (const [width, height] of [[844, 390], [390, 844]]) {

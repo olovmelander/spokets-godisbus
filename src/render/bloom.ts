@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Float32BufferAttribute, HalfFloatType, Mesh, OrthographicCamera, ShaderMaterial,
+  BufferGeometry, Float32BufferAttribute, HalfFloatType, LinearMipmapLinearFilter, Mesh, OrthographicCamera, ShaderMaterial,
   Vector2, WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import { GLOW_FROM } from './grade';
@@ -16,14 +16,19 @@ export function createBloom() {
       uniform sampler2D tDiffuse;
       uniform vec2 texel;
       varying vec2 vUv;
-      vec3 bright(vec2 uv) { return max(texture2D(tDiffuse, uv).rgb - GLOW_FROM, 0.0); }
+      // Soft knee in linear light. Keep the hue of a coloured light when only one channel
+      // reaches the knee. Cap isolated hot pixels before they enter the broadest mip levels.
+      vec3 bright(vec2 offset) {
+        vec3 radiance = clamp(texture2D(tDiffuse, vUv + texel * offset).rgb, 0.0, 7.0);
+        float peak = max(radiance.r, max(radiance.g, radiance.b));
+        float soft = clamp(peak - GLOW_FROM + .19, 0.0, .38);
+        float over = max(soft * soft / .76, peak - GLOW_FROM);
+        return radiance * over / max(.001, peak);
+      }
       void main() {
-        vec3 spill = vec3(0.0);
-        for (int i = 0; i < 8; i++) {
-          float a = float(i) * 0.7853982;
-          spill += bright(vUv + vec2(cos(a), sin(a)) * texel * 5.0) * 0.075;
-          spill += bright(vUv + vec2(cos(a + 0.3926991), sin(a + 0.3926991)) * texel * 13.0) * 0.05;
-        }
+        vec3 spill = .24 * bright(vec2(0.0));
+        spill += .13 * (bright(vec2(-1.3,0.0)) + bright(vec2(1.3,0.0)) + bright(vec2(0.0,1.3)) + bright(vec2(0.0,-1.3)));
+        spill += .06 * (bright(vec2(1.4)) + bright(vec2(-1.4)) + bright(vec2(-1.4,1.4)) + bright(vec2(1.4,-1.4)));
         gl_FragColor = vec4(spill, 1.0);
       }`,
     depthTest: false, depthWrite: false,
@@ -39,7 +44,8 @@ export function createBloom() {
     setSize(width: number, height: number, enabled: boolean) {
       if (!enabled) { target?.dispose(); target = null; return; }
       const w = Math.max(1, Math.ceil(width / 2)), h = Math.max(1, Math.ceil(height / 2));
-      target ??= new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false, stencilBuffer: false });
+      target ??= new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false, stencilBuffer: false,
+        generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
       target.texture.name = 'sparkle-bloom';
       target.setSize(w, h);
       (material.uniforms.texel!.value as Vector2).set(1 / width, 1 / height);

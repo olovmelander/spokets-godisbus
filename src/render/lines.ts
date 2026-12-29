@@ -1,5 +1,6 @@
 import { CylinderGeometry, Object3D, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BARK_UP, barky } from './bark-detail';
 import type { ChapterData, Line, PlaceId, Vec } from '../sim/types';
 
 /**
@@ -84,7 +85,7 @@ function snag(rod: Rod): BufferGeometry {
   const shape = mergeGeometries(parts);
   parts.forEach(part => part.dispose());
   shape.computeVertexNormals();
-  return shape;
+  return barky(shape, BARK_UP);
 }
 
 /** Rope stays fine and readable; in the wild its supports are dead stems, while garden clothesline posts stay planed. */

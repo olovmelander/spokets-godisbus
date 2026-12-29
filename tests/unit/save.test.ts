@@ -53,8 +53,8 @@ describe('the two play styles', () => {
 
   it('loads old settings safely and round-trips the controls and graphics preferences', () => {
     expect(readSettings({ style: 'lugnt' }).followFinger).toBe(false);
-    expect(readSettings({ followFinger: 'yes', graphics: 'ultra' })).toEqual(settingsFor('aventyr'));
-    for (const graphics of ['auto', 'low', 'mid', 'high'] as const) {
+    expect(readSettings({ followFinger: 'yes', graphics: 'invalid' })).toEqual(settingsFor('aventyr'));
+    for (const graphics of ['auto', 'low', 'phone', 'mid', 'high', 'ultra'] as const) {
       const settings = { ...settingsFor('aventyr'), followFinger: true, graphics };
       const loaded = readSave(JSON.stringify(newSave(100, 'garden', settings)));
       expect(loaded.kind === 'save' && loaded.save.settings).toEqual(settings);

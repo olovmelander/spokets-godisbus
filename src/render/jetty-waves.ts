@@ -43,7 +43,7 @@ const PILE = 2.05;
 /** And how high it stands there, over the lake, while it runs over the planks. */
 const SETTLED = 1.24;
 /** Spray: drops in the air at once, by quality; how hard they fall. */
-const SPRAY = { low: 0, mid: 110, high: 170 } as const;
+const SPRAY = { low: 0, phone: 60, mid: 110, high: 170, ultra: 170 } as const;
 const FALL = 13;
 /** The water's cross-section, from out on the lake behind the jetty to its front edge: points behind, on, and its face. */
 const BEHIND = 8, ON = 11, FACE = 2;

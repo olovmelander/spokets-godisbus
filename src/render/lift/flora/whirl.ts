@@ -42,7 +42,7 @@ export function whirl(chapter: ChapterData, geometry: BufferGeometry, material: 
   drawnWhile(mesh, false);
 
   function kick(frame: ExtraFrame, count: number, up: number, back: number): void {
-    const room = frame.tier === 'high' ? WHIRL : Math.round(WHIRL * 0.6);
+    const room = (frame.tier === 'high' || frame.tier === 'ultra') ? WHIRL : Math.round(WHIRL * 0.6);
     for (let k = 0; k < count && alive < room; k++) {
       const leaf = leaves[alive++]!;
       const away = (next() - 0.5) * 2;

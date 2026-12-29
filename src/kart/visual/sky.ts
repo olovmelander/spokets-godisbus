@@ -20,8 +20,9 @@ const palette = (air: Air) => Object.fromEntries(COLOURS.map(key => [key, new TH
 const PALETTES = AIR.map(palette), CAVE_PALETTE = palette(CAVE_AIR);
 export const SUN_DIRECTION = new THREE.Vector3(-.5, .74, -.46).normalize();
 
-export function createAtmosphere(scene: THREE.Scene, parent: THREE.Object3D, track: Track, { calm, shadows }: { calm: boolean; shadows: 0 | 1024 | 2048 }) {
+export function createAtmosphere(scene: THREE.Scene, parent: THREE.Object3D, track: Track, { calm, shadows }: { calm: boolean; shadows: number }) {
   const material = new THREE.ShaderMaterial({
+    defines: shadows >= 2048 ? { FINE_CLOUDS: 1 } : {},
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunColor: { value: new THREE.Color() }, sun: { value: SUN_DIRECTION },
       stars: { value: 0 }, aurora: { value: 0 }, cloud: { value: 1 }, clock: { value: 0 } },
@@ -29,6 +30,15 @@ export function createAtmosphere(scene: THREE.Scene, parent: THREE.Object3D, tra
     fragmentShader: `varying vec3 direction; uniform vec3 top, horizon, sunColor, sun; uniform float stars, aurora, cloud, clock;
       float hash(vec2 p) { p = fract(p * vec2(.1031, .103)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+      float billow(vec2 p) {
+        float cloud = noise(p) * .54 + noise(p * 2.3 + 11.) * .27 + noise(p * 5.1 - 7.) * .13;
+        #ifdef FINE_CLOUDS
+          cloud += noise(p * 11.4 + 30.) * .06;
+        #else
+          cloud += .03;
+        #endif
+        return cloud;
+      }
       void main() {
         vec3 d = normalize(direction);
         vec3 color = mix(horizon, top, pow(smoothstep(-.03, .72, d.y), .62));
@@ -36,16 +46,25 @@ export function createAtmosphere(scene: THREE.Scene, parent: THREE.Object3D, tra
         color += sunColor * (pow(glow, 18.) * .28 + pow(glow, 700.) * 2.2);
         // Soft heaped clouds that drift; their undersides take the horizon's colour.
         vec2 p = d.xz / (max(d.y, 0.) + .24) * 2.1 + vec2(clock * .006, 0.);
-        float heap = noise(p) * .6 + noise(p * 2.3 + 11.) * .28 + noise(p * 5.1 - 7.) * .12;
+        float heap = billow(p);
         float cover = smoothstep(.56, .78, heap) * smoothstep(.01, .16, d.y) * cloud;
-        color = mix(color, mix(horizon, vec3(1.), .55 + .45 * smoothstep(.6, .9, heap)), cover * .9);
+        vec3 cloudTint = mix(horizon, vec3(1.), .45 + .48 * smoothstep(.6, .9, heap));
+        #ifdef FINE_CLOUDS
+          float towardSun = billow(p + sun.xz * .19);
+          float lit = clamp(.58 + 3.2 * (heap - towardSun), 0., 1.);
+          cloudTint = mix(horizon * vec3(.55,.65,.79), cloudTint * sunColor * 1.38, lit);
+          cloudTint += sunColor * pow(glow, 6.) * (1. - cover) * 1.15;
+          color += sunColor * pow(glow, 64.) * .4;
+        #endif
+        color = mix(color, cloudTint, cover * .88);
         // Stars that twinkle, and curtains of northern light.
         vec2 cell = d.xz / (abs(d.y) + .35) * 46.; float star = hash(floor(cell));
-        float spark = step(.988, star) * smoothstep(.45, .1, length(fract(cell) - .5)) * smoothstep(.06, .3, d.y);
+        float spark = step(.988, star) * (1. - smoothstep(.1, .45, length(fract(cell) - .5))) * smoothstep(.06, .3, d.y);
         color += spark * stars * (.55 + .45 * sin(clock * 2.6 + star * 90.)) * (1. - cover);
         float fold = sin(d.x * 5. + sin(d.z * 3.6 + clock * .13) * 1.7 + clock * .07);
-        float curtain = smoothstep(.15, 1., fold) * smoothstep(.1, .32, d.y) * smoothstep(.9, .42, d.y);
-        float rays = .62 + .38 * sin(d.x * 64. + d.z * 23. + clock * .45);
+        float curtain = smoothstep(.15, 1., fold) * smoothstep(.1, .32, d.y) * (1. - smoothstep(.42, .9, d.y));
+        float rays = .65 + .19 * sin(d.x * 64. + d.z * 23. + clock * .45);
+        rays += .32 * noise(vec2(atan(d.z, d.x) * 65. + fold * 4., clock * .12)) - .16;
         color += mix(vec3(.18, 1., .58), vec3(.62, .38, 1.), smoothstep(.22, .72, d.y)) * curtain * rays * aurora * .75;
         gl_FragColor = vec4(color, 1.);
         #include <tonemapping_fragment>
@@ -58,9 +77,10 @@ export function createAtmosphere(scene: THREE.Scene, parent: THREE.Object3D, tra
   const hemisphere = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.4); parent.add(hemisphere);
   const sun = new THREE.DirectionalLight(0xffffff, 3); parent.add(sun, sun.target);
   if (shadows) {
-    const reach = shadows === 2048 ? 46 : 32;
+    const reach = shadows >= 2048 ? 46 : 32;
     sun.castShadow = true; sun.shadow.mapSize.set(shadows, shadows);
     Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 20, far: 260 });
+    sun.shadow.radius = shadows >= 4096 ? 3 : 1.5;
     sun.shadow.bias = -.0006; sun.shadow.normalBias = .05;
   }
   // Layered far hills close the world; the fog paints them in each place's own colour.

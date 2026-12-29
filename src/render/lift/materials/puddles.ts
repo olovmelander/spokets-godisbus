@@ -30,7 +30,7 @@ const REACH = 46;
 export interface Lamp { x: number; z: number; on: string }
 
 const FRAGMENT = /* glsl */ `
-{
+if (wetOn > 0.5) {
   float wetUp = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
   float wetLies = smoothstep(0.55, 0.85, wetUp) * wetHold;
   float wetPool = smoothstep(0.4, 0.68, texture2D(wetMap, wetWorld.xz * vec2(0.075, 0.16)).r);
@@ -92,12 +92,12 @@ export function createPuddles(context: ExtraContext): ViewExtra | null {
   const glow = new Color(place.sky.glow).multiplyScalar(SKY_SHARE);
   const sky = { value: glow.clone() };
   const shared = {
-    wetMap: { value: pools() }, wetSky: sky, wetLamp: { value: LAMP },
+    wetOn: { value: 1 }, wetMap: { value: pools() }, wetSky: sky, wetLamp: { value: LAMP },
     wetLampX: { value: new Vector4() }, wetLampZ: { value: new Vector4() }, wetLampOn: { value: new Vector4() },
   };
   const patched = new WeakSet<Material>();
-  /** The tier of the picture's first frame, kept, as for the surfaces: a change in the menu lays nothing and compiles nothing. */
-  let startedOn: ExtraFrame['tier'] | null = null;
+  /** Only a renderer warm-up may install the patch. Low skips it even after a switch. */
+  let preparedTier: ExtraFrame['tier'] | null = null;
   let calmLight: number | null = null;
   let lamps: Lamp[] | null = null;
 
@@ -105,14 +105,16 @@ export function createPuddles(context: ExtraContext): ViewExtra | null {
     patched.add(material);
     const hold = { value: holds };
     const before = material.onBeforeCompile;
-    const key = material.customProgramCacheKey.bind(material);
-    material.customProgramCacheKey = () => `${key()}:lift-puddles-v1`;
+    // As with the wood and moss, preserve the unmodified program key and source on Low.
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => preparedTier === 'low' ? key : `${key}:lift-puddles-v1`;
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
       Object.assign(shader.uniforms, shared, { wetHold: hold });
+      if (preparedTier === 'low') return;
       shader.vertexShader = 'varying vec3 wetWorld;\n' + shader.vertexShader
         .replace('#include <project_vertex>', 'wetWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>');
-      shader.fragmentShader = 'uniform sampler2D wetMap;\nuniform vec3 wetSky, wetLamp;\nuniform vec4 wetLampX, wetLampZ, wetLampOn;\nuniform float wetHold;\nvarying vec3 wetWorld;\n' + shader.fragmentShader
+      shader.fragmentShader = 'uniform sampler2D wetMap;\nuniform vec3 wetSky, wetLamp;\nuniform vec4 wetLampX, wetLampZ, wetLampOn;\nuniform float wetHold, wetOn;\nvarying vec3 wetWorld;\n' + shader.fragmentShader
         .replace('#include <opaque_fragment>', FRAGMENT);
     };
     material.needsUpdate = true;
@@ -120,8 +122,12 @@ export function createPuddles(context: ExtraContext): ViewExtra | null {
 
   return {
     /** Patches the hard ground in `root`. Again at each warm-up: only new ones are touched. */
-    patch(root: Object3D) {
-      if (startedOn === 'low') return;
+    patch(root: Object3D, warmTier?: ExtraFrame['tier']) {
+      if (warmTier) {
+        preparedTier = warmTier;
+        shared.wetOn.value = warmTier === 'low' ? 0 : 1;
+      }
+      if (preparedTier === 'low') return;
       root.traverse((object) => {
         const material = (object as Mesh).material as MeshStandardMaterial | undefined;
         const holds = HOLDS[material?.userData?.ground as string];
@@ -129,10 +135,10 @@ export function createPuddles(context: ExtraContext): ViewExtra | null {
       });
     },
     update(frame: ExtraFrame) {
-      startedOn ??= frame.tier;
+      preparedTier ??= frame.tier;
       calmLight ??= hemisphere.intensity;
       sky.value.copy(glow).multiplyScalar(hemisphere.intensity / calmLight);
-      if (startedOn === 'low') return;
+      if (preparedTier === 'low') return;
       // Asked here and not when made: a chapter's buildings are in the scene by the first frame.
       lamps ??= lampsOf(chapter, scene);
       const near = lamps

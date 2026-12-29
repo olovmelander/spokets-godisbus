@@ -1,3 +1,4 @@
+import type { Tier } from '../render/quality';
 export interface KartOptions {
   host: HTMLElement;
   onClose(): void;
@@ -5,7 +6,7 @@ export interface KartOptions {
   music: number;
   calm: boolean;
   bigText?: boolean;
-  tier: 'low' | 'mid' | 'high';
+  tier: Tier;
   storage: Storage | null;
   playerId: string;
   debug: boolean;

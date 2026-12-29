@@ -17,7 +17,7 @@ export function installMaterials(out: ReadonlySet<string> = new Set()): void {
   if (!out.has('surface')) {
     PACK.lifts.push((context) => {
       const surfaces = createSurfaces(context);
-      return { update: (frame) => surfaces.update(frame), patch: (root: Object3D) => surfaces.apply(root) };
+      return { update: (frame) => surfaces.update(frame), patch: (root: Object3D, tier) => surfaces.apply(root, tier) };
     });
   }
   if (!out.has('dew')) PACK.lifts.push(createDew);

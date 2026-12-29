@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial,
-  Object3D, OctahedronGeometry, SphereGeometry, Vector2, Vector3, type BufferGeometry,
+  BoxGeometry, BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial,
+  Object3D, OctahedronGeometry, SphereGeometry, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BARK_ALONG, BARK_UP, PLANK, barkDetail, barky, notBark } from './bark-detail';
@@ -221,8 +221,54 @@ function twigs(width: number, apart: number): { x: number; draw: [number, number
  * bough's ends, dark at the bough and paler at the tips. Nothing of them is above the line where he stands or in
  * front of the plane he moves in.
  */
+function sprayShape(height: number, width: number) {
+  // A slender spine with paired, swept needles. UVs match the rest of the merged ledge.
+  const positions: number[] = [], uv: number[] = [];
+  const needle = (y: number, reach: number, h: number, w: number, z: number) => {
+    positions.push(-w,y,0, w,y,0, reach,y+h,z, w,y,0, -w,y,0, reach,y+h,z);
+    uv.push(0,0,1,0,.5,1,1,0,0,0,.5,1);
+  };
+  needle(0,0,height,.014,0);
+  for (let n = 0; n < 6; n++) for (const sign of [-1, 1]) {
+    const t = (n + (sign === 1 ? .35 : 0)) / 9;
+    needle(t * height, sign * width * (.94 - .73 * t), .33 * height, .012, sign * .013);
+  }
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  shape.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  shape.computeVertexNormals();
+  return shape;
+}
+
+/** Beaded caps of moss, broken where feet have worn the wood smooth. The
+ * outer edge stays just below the top of the bough, behind the walk plane. */
+function boughMoss(width: number, parts: BufferGeometry[]) {
+  for (const [i, { x, draw: [age, damp, height] }] of twigs(width, .17).entries()) {
+    if (damp < .28) continue;
+    const girth = .1 - Math.abs(x) * .1 / width;
+    for (let k = 0; k < (age < .4 ? 1 : 3); k++) {
+      const [tuft, tall, out] = draws(i * 3 + k + 107);
+      const h = .016 + tall * .022;
+      const pad = new SphereGeometry(1, 6, 4).scale(.064 + tuft * .088, h, h * 1.53).translate(0,h,0);
+      shaded(pad, '#2b3818', height > .5 ? '#91a640' : '#718c3d', 2 * h);
+      const y = Math.min(-2 * h - .0005, -.08 + .78 * girth - h);
+      parts.push(pad.translate(x - k * .056, y, -.32 + girth * (.29 + .5 * out)));
+    }
+    // A few tufts of pendant beard lichen. Drape them down the visible face
+    // of the branch, where the underside of the sprays is in shadow.
+    if (damp > .71) for (let j = 0; j < 5; j++) {
+      const [a,b,c] = draws(59 + i * 7 + j);
+      const tall = .09 + .24 * a;
+      const strand = shaded(sprayShape(tall, .017 + c * .022), '#51552f', '#b6bb7c', tall);
+      parts.push(strand.rotateX(Math.PI - .22).rotateZ((b - .5) * .69)
+        .translate(x - j * .024, -.052, -.326 + girth));
+    }
+  }
+}
+
 function needles(width: number): BufferGeometry[] {
   const parts: BufferGeometry[] = [];
+  boughMoss(width, parts);
   for (const [n, { x, draw: [many, turn] }] of twigs(width, 0.26).entries()) {
     const front = n % 2 === 1;
     const near = 1 - Math.abs(x) / (width / 2 + 0.3);
@@ -231,7 +277,7 @@ function needles(width: number): BufferGeometry[] {
       const [long, wide] = draws(n * 7 + k + 11);
       const spread = (k / (strands - 1) - 0.5) * 1.2 + (turn - 0.5) * 0.4;
       const tall = (0.16 + 0.34 * near) * (0.65 + 0.5 * long) * (1 - 0.3 * Math.abs(spread));
-      const spray = shaded(new ConeGeometry(0.035 + 0.025 * wide, tall, 4, 1, true).translate(0, tall / 2, 0), front ? '#2a4f31' : '#1d3b26', front ? '#4c7444' : '#335a37', tall);
+      const spray = shaded(sprayShape(tall, .045 + .04 * wide), front ? '#233e2e' : '#172d23', front ? '#6d9145' : '#435831', tall);
       parts.push(spray.rotateX(front ? Math.PI - 0.25 : 0.45 - Math.PI).rotateZ(spread).translate(x + (k - strands / 2) * 0.02, -0.09, front ? -0.24 : -0.5));
     }
   }

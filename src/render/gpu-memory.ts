@@ -2,7 +2,7 @@ import type { Tier } from './quality';
 
 // Plan §6.5/6.12 uses MB. Decimal bytes make the gate slightly stricter than a MiB interpretation.
 // High's was 220 MB until 6 November 2026, raised with its pixel cap for the Unravel look (Olov: "rejält").
-export const GPU_LIMIT: Readonly<Record<Tier, number>> = { low: 100e6, mid: 150e6, high: 260e6 };
+export const GPU_LIMIT: Readonly<Record<Tier, number>> = { low: 100e6, phone: 135e6, mid: 150e6, high: 260e6, ultra: 480e6 };
 /** High's offscreen targets: 80 MB until 6 November 2026, raised with High's pixel cap (./quality.ts). */
 export const HIGH_TARGET_LIMIT = 110e6;
 export const TEXTURE_LIMIT = 2048;

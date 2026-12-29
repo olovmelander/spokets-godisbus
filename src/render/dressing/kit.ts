@@ -145,7 +145,7 @@ export function drawn(width: number, height: number, draw: (c: CanvasRenderingCo
 }
 
 /** The moss, in three greens and a gold, as numbers from 0 to 1. */
-export const MOSS = [new Color('#35521f'), new Color('#587a27'), new Color('#7f9a30'), new Color('#b3ae45')];
+export const MOSS = [new Color('#203f29'), new Color('#446630'), new Color('#79913b'), new Color('#b4ab58')];
 
 export function mossAt(x: number, z: number, out: Color): Color {
   const n = noise(x * 0.42 + 3, z * 0.6 + 11) * 0.65 + noise(x * 1.9, z * 2.3) * 0.35;
@@ -200,9 +200,39 @@ function bark(): CanvasTexture {
 }
 
 /** The shapes and materials of the forest floor, made once and shared by every stretch. */
+/** Three staggered rings of cupped florets. Keep the centre dense, let sunlight through the tips. */
+function dandelion() {
+  const pos: number[] = [], rgb: number[] = [], indices: number[] = [];
+  for (let ring = 0; ring < 3; ring++) {
+    const count = 30 - ring * 7;
+    for (let k = 0; k < count; k++) {
+      const a = k * Math.PI * 2 / count + .37 * ring, index = pos.length / 3;
+      const c = Math.cos(a), s = Math.sin(a);
+      const reach = 1 - .293 * ring + .078 * Math.sin(k * 14.3);
+      const up = .36 + .24 * ring + .11 * Math.sin(2.4 * k);
+      const point = (r: number, y: number, w: number, green: number) => {
+        pos.push(c * r - w * s, y, s * r + w * c);
+        rgb.push(.98, green, .018 + green * green * .078);
+      };
+      point(.05, -.17, 0, .21);
+      point(reach * .69, up * .4, -.116, .49);
+      point(reach * .69, up * .4, .116, .41);
+      point(reach, up, -.079, .85);
+      point(reach, up + .065, .079, .69);
+      indices.push(index,index+1,index+2, index+1,index+3,index+2, index+2,index+3,index+4);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new Float32BufferAttribute(rgb, 3));
+  geo.setIndex(indices); geo.computeVertexNormals();
+  return geo;
+}
+
 function kit() {
   const profile = [[0, -0.5], [0.13, -0.42], [0.19, -0.2], [0.2, 0.05], [0.15, 0.3], [0.07, 0.46], [0, 0.5]];
   return {
+    dandelion: dandelion(),
     ball: new SphereGeometry(1, 8, 6),
     // For what is a few pixels across, a leaf or a berry: under half the ball's corners.
     bead: new SphereGeometry(1, 6, 4),
@@ -228,7 +258,7 @@ function kit() {
     lawn: new MeshStandardMaterial({ roughness: 0.65, side: DoubleSide, emissive: '#4f8a1c', emissiveIntensity: 0.5 }),
     dew: new MeshStandardMaterial({ color: '#e9f6ff', roughness: 0.05, emissive: '#bfe4ff', emissiveIntensity: 0.35, transparent: true, opacity: 0.8 }),
     stem: new MeshStandardMaterial({ color: '#7fae45', roughness: 0.7 }),
-    petal: new MeshStandardMaterial({ color: '#f2c81e', roughness: 0.6, emissive: '#a07400', emissiveIntensity: 0.25 }),
+    petal: new MeshStandardMaterial({ side: DoubleSide, vertexColors: true, roughness: .69, emissive: '#ffac22', emissiveIntensity: .14 }),
     clover: new MeshStandardMaterial({ color: '#3f8a34', roughness: 0.5 }),
     birchLeaf: new MeshStandardMaterial({ color: '#e6c53a', roughness: 0.6 }),
     birch: new MeshStandardMaterial({ map: birchBark(), roughness: 0.8 }),
@@ -331,6 +361,12 @@ function trunk(): BufferGeometry {
   const c = new Color();
   for (let i = 0; i < at.count; i++) {
     const y = at.getY(i);
+    // Buttress roots split into ribs, then taper into the trunk. Keep the seam
+    // continuous and the outer radius inside the existing tree gap allowance.
+    const a = Math.atan2(at.getZ(i), at.getX(i));
+    const rib = Math.sin(7 * a + .46 * y) + .61 * Math.sin(4 * a - .32 * y);
+    const wave = 1 + (.027 + .145 * Math.exp(-1.1 * y)) * rib;
+    at.setXYZ(i, at.getX(i) * wave + .09 * Math.sin(y * .58), y, at.getZ(i) * wave);
     // The moss climbs the roots, higher on one side.
     const green = Math.max(0, 1 - y / (1.3 + 0.9 * Math.sin(Math.atan2(at.getZ(i), at.getX(i)))));
     c.copy(wood).lerp(moss, Math.min(1, green * 1.3));
@@ -339,6 +375,7 @@ function trunk(): BufferGeometry {
     uv.setXY(i, uv.getX(i) * 3, y / 6);
   }
   geometry.setAttribute('color', new Float32BufferAttribute(colour, 3));
+  geometry.computeVertexNormals();
   return geometry;
 }
 

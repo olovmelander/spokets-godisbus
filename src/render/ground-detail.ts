@@ -1,3 +1,4 @@
+import { RELIEF, reliefMap } from './relief';
 import { Color, type MeshStandardMaterial } from 'three';
 import { CANOPY, CANOPY_LAYERS } from './canopy';
 
@@ -50,10 +51,11 @@ export function groundDetail(material: MeshStandardMaterial, kind: GroundDetail)
   patched.add(material);
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}:ground-detail-v9-${kind}`;
+  material.customProgramCacheKey = () => `${key()}:ground-detail-v10-${kind}`;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     shader.uniforms.closeDetail = CLOSE_DETAIL;
+    shader.uniforms.reliefTile = { value: reliefMap() };
     shader.uniforms.dapple = DAPPLE;
     shader.uniforms.dappleClock = DAPPLE_CLOCK;
     shader.uniforms.groundWet = GROUND_WET;
@@ -66,7 +68,7 @@ export function groundDetail(material: MeshStandardMaterial, kind: GroundDetail)
     shader.vertexShader = 'varying vec3 groundDetailAt;\n' + shader.vertexShader.replace('#include <project_vertex>', /* glsl */ `
       groundDetailAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
       #include <project_vertex>`);
-    shader.fragmentShader = /* glsl */ `varying vec3 groundDetailAt;
+    shader.fragmentShader = RELIEF + /* glsl */ `varying vec3 groundDetailAt;
       uniform float closeDetail, dapple, dappleClock, canopyOn, groundWet;
       uniform vec3 groundSky;
       uniform sampler2D canopySheet;
@@ -268,6 +270,29 @@ export function groundDetail(material: MeshStandardMaterial, kind: GroundDetail)
           bankColour *= 1.0 + (fine - 0.5) * 0.25 * bankNear;
           diffuseColor.rgb = mix(diffuseColor.rgb, bankColour, groundSteep);
         }` : ''}
+        // The large and fine patterns have different axes and periods. A new clump
+        // changes its colour, height and roughness together under a moving light.
+        vec2 uvRelief = abs(groundUp.x) > max(abs(groundUp.y), abs(groundUp.z)) ? groundDetailAt.zy : at;
+        vec4 field = texture2D(reliefTile, uvRelief * 0.165);
+        vec4 fibre = texture2D(reliefTile, mat2(0.8, -0.6, 0.6, 0.8) * uvRelief * 0.48);
+        ${kind === 'soft' ? /* glsl */ `
+        float tuftHeight = 0.58 * field.g + 0.42 * fibre.g;
+        float leafy = smoothstep(0.26, 0.74, field.r + (tuftHeight - 0.5) * 0.83);
+        float earth = smoothstep(0.62, 0.79, field.r + (fibre.r - 0.45) * 0.48);
+        vec3 moss = diffuseColor.rgb * mix(vec3(0.43, 0.61, 0.64), vec3(1.17, 1.24, 0.83), leafy);
+        diffuseColor.rgb = mix(moss, vec3(0.168, 0.086, 0.036) * (0.44 + tuftHeight), earth * 0.77);
+        diffuseColor.rgb *= 1.0 + (tuftHeight - 0.54) * 1.75 + (fibre.a - 0.5) * 0.28;
+        normal = reliefNormal(normal, -vViewPosition, 0.072 * field.g + 0.024 * fibre.g + 0.051 * field.r);
+        roughnessFactor = mix(roughnessFactor, 0.52 + 0.34 * leafy, 0.64);
+        ` : kind === 'rock' ? /* glsl */ `
+        float fracture = 1.0 - smoothstep(0.02, 0.15, field.b + (fibre.g - 0.5) * 0.24);
+        float worn = smoothstep(0.37, 0.68, fibre.r + 0.2 * (field.g - 0.5));
+        diffuseColor.rgb *= 0.89 + 0.22 * field.a + 0.7 * (fibre.g - 0.52) - fracture * worn * 0.55;
+        diffuseColor.rgb *= mix(vec3(0.78, 0.86, 0.95), vec3(1.18, 1.08, 0.97), field.r);
+        normal = reliefNormal(normal, -vViewPosition, 0.045 * field.g + 0.014 * fibre.g - 0.028 * fracture * worn);
+        ` : /* glsl */ `
+        normal = reliefNormal(normal, -vViewPosition, 0.009 * fibre.g + 0.013 * field.g);
+        `}
       }`);
   };
   material.needsUpdate = true;

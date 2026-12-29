@@ -596,8 +596,9 @@ async function start(): Promise<void> {
   const ofAdventure = (id: string) => (moment: PhotoMoment) => isAdventure2(photoChapter(moment)) === isAdventure2(id);
   byId('endPhotos').addEventListener('click', () => photoAlbum.credits(ofAdventure(chapter.id)));
   byId('graphicsFallback').hidden = hdrAvailable;
-  byId<HTMLButtonElement>('graphicsMid').disabled = !hdrAvailable;
-  byId<HTMLButtonElement>('graphicsHigh').disabled = !hdrAvailable;
+  for (const id of ['graphicsPhone', 'graphicsMid', 'graphicsHigh', 'graphicsUltra']) {
+    byId<HTMLButtonElement>(id).disabled = !hdrAvailable;
+  }
   byId('pauseBtn').addEventListener('click', () => openPause());
   /** The bag, G or the pad's View: straight to the candy bag's page; back from it goes straight back to play. */
   function openBag(): void {

@@ -15,12 +15,14 @@ import { withinDraws } from './budget.mjs';
 const root = resolve(process.env.VISUAL_ROOT ?? fileURLToPath(new URL('../../', import.meta.url)));
 const output = resolve(process.env.VISUAL_OUT ?? join(root, 'docs/shots/_work/visual-overhaul'));
 const sizes = (process.env.VISUAL_SIZES ?? '390x844,844x390,780x360,1180x820,1440x900').split(',').map(size => size.split('x').map(Number));
+// Match the built game on a GPU even on a software test host.
+const edges = process.env.VISUAL_EDGES !== '0';
 const tier = process.env.VISUAL_TIER ?? 'high';
 // Static review can use fewer draws while preserving 2.4 seconds of exponential camera/pose settling.
 const framesPerViewport = Number(process.env.VISUAL_FRAMES ?? '24');
 if (!Number.isInteger(framesPerViewport) || framesPerViewport < 3 || framesPerViewport > 120) throw new Error('VISUAL_FRAMES must be an integer from 3 to 120');
 const frameDt = 2.4 / framesPerViewport;
-if (!['low', 'mid', 'high'].includes(tier)) throw new Error(`Unknown visual tier: ${tier}`);
+if (!['low', 'phone', 'mid', 'high', 'ultra'].includes(tier)) throw new Error(`Unknown visual tier: ${tier}`);
 if (sizes.some(size => size.length !== 2 || size.some(value => !Number.isInteger(value) || value < 100))) throw new Error('VISUAL_SIZES must contain WIDTHxHEIGHT pairs');
 const cases = [
   { name: 'home', chapter: 'prolog', at: [3, 0], scene: { id: 'morgon', seconds: 9.6 } },
@@ -30,6 +32,7 @@ const cases = [
   { name: 'garden-boulder-middle', chapter: 'garden', at: [103, 1.3] },
   { name: 'garden-boulder-right', chapter: 'garden', at: [104.8, 1.3] },
   { name: 'forest', chapter: 'granskog', at: [30, 0] },
+  { name: 'brook', chapter: 'granskog', at: [155.3, -8] },
   { name: 'bog', chapter: 'myren', at: [96, 0] },
   { name: 'mountain', chapter: 'berget', at: [104, 26.4] },
   { name: 'finale', chapter: 'norrsken', at: [17.8, 0], flags: ['placed:tragubbe', 'eyes'] },
@@ -74,7 +77,7 @@ function sourceFingerprint() {
 const context = {
   revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
   sourceChanges: execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim().split('\n').filter(Boolean),
-  publicStandins: true, rendererOnly: true, tier, sizes, cases: chosen,
+  publicStandins: true, rendererOnly: true, edges, verbIcons: true, tier, sizes, cases: chosen,
   assetManifestSha256: createHash('sha256').update(readFileSync(join(publicSnapshot, 'packs/manifest.json'))).digest('hex'),
   source: sourceFingerprint(),
   captureScriptSha256: createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex'),
@@ -88,7 +91,9 @@ const server = await createServer({ root, publicDir: publicSnapshot,
     resolveId(id) { if (id === '/visual-overhaul-fixture.js') return virtual; },
     load(id) {
       if (id !== virtual) return;
-      return `export { createView } from ${JSON.stringify(join(root, 'src/render/view.ts'))};
+      return `export { spriteHtml } from ${JSON.stringify(join(root, 'src/ui/sprite.ts'))};
+        export { createView } from ${JSON.stringify(join(root, 'src/render/view.ts'))};
+        export { gpuFailures } from ${JSON.stringify(join(root, 'src/render/gpu-memory.ts'))};
         export { Sim } from ${JSON.stringify(join(root, 'src/sim/sim.ts'))};
         export { COURSES, loadAdventure2 } from ${JSON.stringify(join(root, 'src/content/chapters/index.ts'))};`;
     },
@@ -107,29 +112,37 @@ try {
     page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
     page.on('request', request => { if (/\/packs\/private(?:\/|[.\-])/.test(request.url())) privateRequests.push(request.url()); });
     page.on('response', response => { if (response.status() >= 400) missing.push({ status: response.status(), url: response.url() }); });
-    await page.route('**/visual-overhaul-probe', route => route.fulfill({ contentType: 'text/html', body:
+    await page.route('**/visual-overhaul-probe*', route => route.fulfill({ contentType: 'text/html', body:
       '<meta name="viewport" content="width=device-width,initial-scale=1"><script type="module" src="/spokets-godisbus/@vite/client"></script><body style="margin:0;background:#171c25"><canvas id="game" style="width:100vw;height:100vh;display:block"></canvas></body>' }));
-    await page.goto(`${origin}/spokets-godisbus/visual-overhaul-probe`);
+    await page.goto(`${origin}/spokets-godisbus/visual-overhaul-probe${edges ? '?edges' : ''}`);
     await page.evaluate(async ({ item, tier, framesPerViewport, frameDt }) => {
       const f = await import('/spokets-godisbus/visual-overhaul-fixture.js');
       if (!f.COURSES[item.chapter]) await f.loadAdventure2();
+      // The action badges read the same SVG symbols as the running game.
+      document.body.insertAdjacentHTML('afterbegin', f.spriteHtml());
       const chapter = { ...f.COURSES[item.chapter], spawn: { x: item.at[0], y: item.at[1] } };
       const sim = new f.Sim(chapter, {}, { flags: item.flags ?? [] });
-      const view = f.createView(document.getElementById('game'), chapter, tier, true);
+      // The simulation starts airborne until its first physics tick. Review a standing
+      // pose at the authored mark without advancing any chapter flags or hazards.
+      const posed = { ...sim.curr, grounded: true };
+      const view = f.createView(document.getElementById('game'), chapter, tier, true, true);
       await view.ready;
       window.visualCapture = () => {
         view.resize();
-        for (let frame = 0; frame < framesPerViewport; frame++) view.render({ prev: sim.prev, curr: sim.curr, alpha: 1, dt: frameDt,
+        for (let frame = 0; frame < framesPerViewport; frame++) view.render({ prev: posed, curr: posed, alpha: 1, dt: frameDt,
           atGoal: false, collected: sim.collected, checkpoint: sim.checkpoint, movers: sim.movers,
           drips: sim.drips, flags: sim.flags, ghost: sim.ghost, rollers: sim.rollers, tussocks: sim.tussocks,
           gusts: sim.gusts, help: sim.help, berries: sim.berries, prologue: sim.prologue?.frame,
           scene: item.scene ?? null });
-        return { ...view.info(), warming: view.warming };
+        const info = view.info();
+        const memoryErrors = info.gpu ? f.gpuFailures(info.gpu, info.tier) : ['GPU tracking unavailable'];
+        return { ...info, memoryErrors, warming: view.warming };
       };
     }, { item, tier, framesPerViewport, frameDt });
     for (const [index, [width, height]] of sizes.entries()) {
       await page.setViewportSize({ width, height });
       const info = await page.evaluate(() => window.visualCapture());
+      for (const reason of info.memoryErrors) console.error(reason);
       const name = `${item.name}-${width}x${height}-${tier}`;
       const path = join(output, `${name}.png`);
       rmSync(path, { force: true });
@@ -153,4 +166,4 @@ try {
   writeFileSync(join(output, 'capture-context.json'), JSON.stringify(context, null, 2) + '\n');
 }
 if (context.sourceChangedDuringCapture || results.some(result => !result.captured || !result.withinDrawBudget || result.info.warming || result.errors.length || result.consoleErrors.length
-  || result.missing.length || result.privateRequests.length || result.info.models.some(model => model.startsWith('private/')))) process.exitCode = 1;
+  || result.info.memoryErrors.length || result.missing.length || result.privateRequests.length || result.info.models.some(model => model.startsWith('private/')))) process.exitCode = 1;

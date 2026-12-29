@@ -6,7 +6,7 @@ import {
 } from 'three';
 import type { ChapterData, PlaceId } from '../sim/types';
 import { KIT, sequence } from './dressing/kit';
-import type { Tier } from './quality';
+import { hasLens, hasSunShadows, type Tier } from './quality';
 
 /** A tiny generated flow field: mostly downstream, with gentle eddies. No downloaded texture. */
 function flowField() {
@@ -798,6 +798,8 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
         // the current, drawn out along it where it runs. Rougher in a storm's wind and rain.
         float rough = surface.y * (1.0 + 0.9 * weather.x);
         float smallCrest = 0.0;
+        float capillary = 0.0;
+        float resolved = 1.0 - smoothstep(.046, .24, pixelW);
         // Running water's foam: lines drawn out along the current, carried with it (Mid and High).
         float runFoam = 0.0;
         if (details > 0.5) {
@@ -814,6 +816,16 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
           // A street's puddle, a hand deep, lies all but still unless it rains: its mirror of the yard sways enough.
           slope += small.xy * 0.035 * rough * (0.6 + 0.4 * gust) * (body.w > 0.0 ? 0.35 + 0.65 * weather.x : 1.0);
           smallCrest = small.z;
+          // Crosswind wrinkles on open water. Fade the shortest waves as their projected footprint shrinks.
+          if (details > 1.5 && body.w <= 0.0) {
+            vec2 crosswind = mat2(.96,-.28,.28,.96) * (carried + .28 * flow);
+            vec3 fine = texture2D(rippleMap, crosswind * vec2(.44,2.1) + time * vec2(.022,-.093)).xyz - .5;
+            if (details > 2.5) {
+              fine += .52 * (texture2D(rippleMap, crosswind * vec2(1.43,3.8) - time * vec2(.054,.103)).xyz - .5) * resolved;
+            }
+            slope += fine.xy * vec2(.016,.039) * rough * gust * resolved;
+            capillary = fine.z * resolved;
+          }
         }
         // Rain on it: rings that spread and fade, each drop's own (Mid and High).
         vec4 rain = vec4(0.0);
@@ -939,12 +951,14 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
         }
         // Him, what he rides, the ghost, the family and the candy, as they are, from under the water: the picture a
         // camera mirrored in the water's surface takes, rippled as the surface is (Mid and High).
+        float nearCoverage = 0.0;
         if (nearOn > 0.5 && isTop > 0.5 && abs(waterPart.w - nearLevel) < 0.12) {
           vec4 nearAt = nearMatrix * vec4(waterWorld.x + slope.x * 4.0, nearLevel, waterWorld.z + slope.y * 2.0, 1.0);
           vec2 nearUv = nearAt.xy / nearAt.w;
           if (nearAt.w > 0.0 && all(greaterThan(nearUv, vec2(0.0))) && all(lessThan(nearUv, vec2(1.0)))) {
             vec4 seenNear = texture2D(nearMirror, nearUv);
-            mirrored = mix(mirrored, seenNear.rgb * mirrorTint, clamp(seenNear.a, 0.0, 1.0));
+            nearCoverage = clamp(seenNear.a, 0.0, 1.0);
+            mirrored = mix(mirrored, seenNear.rgb * mirrorTint, nearCoverage);
           }
         }
         // Dark things are darker in water than in the air, and the sky keeps its light. Not at night, where all of it
@@ -956,6 +970,10 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
         float facing = clamp(dot(surfaceNormal, view), 0.0, 1.0);
         float glance = pow(1.0 - facing, 3.0);
         float mirrors = min(1.0, surface.x * (1.0 + 0.7 * weather.w)) * (0.15 + 0.85 * glance);
+
+        // A body occludes the sky in its reflection. Keep the animated silhouette legible
+        // through a second layer of moving ripples and against the high-contrast glitter.
+        if (details > 1.5) mirrors = mix(mirrors, min(.94, mirrors * 1.38), nearCoverage);
 
         // Its own colour: dark where it is deep, and its bed where it is shallow. It is lit as everything is: a flash of
         // lightning shows it.
@@ -1003,6 +1021,19 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
           vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
           float glint = pow(max(dot(normal, normalize(view + sunDirection)), 0.0), 64.0) + pow(max(wave.z, 0.0), 10.0) * glow * glow * glow;
           top += skyGlow * mirrorTint * glint * 0.4;
+          if (details > 1.5 && body.w <= 0.0 && isTop > .5) {
+            // Grazing sky light, broken into short streaks by the ripples. Use the chapter's actual
+            // sky and day/night dimmer so that storm water cannot reflect a daytime white sun.
+            float exposed = (1.0 - .78 * banked) * (1.0 - .96 * nearCoverage) * weather.y;
+            float peak = smoothstep(.19, .60, smallCrest * .64 + capillary + wave.z * .16);
+            vec3 reflectedSky = mix(skyMiddle, skyGlow, .28 + .58 * glow) * mirrorTint;
+            float skyward = smoothstep(-.026,.039, -slope.y) * (.44 + .56 * gust);
+            top += reflectedSky * exposed * (.052 + .125 * glance) * (.56 + .75 * skyward);
+            float longCrest = smoothstep(.44,.94,wave.z) * (.28 + .72 * gust);
+            top += reflectedSky * exposed * (peak * (.21 + 1.1 * glow * glow) * skyward * resolved
+              + longCrest * (.092 + .22 * glance) * (.7 + smallCrest));
+            top *= 1.0 + .11 * wave.z + .16 * smallCrest * resolved;
+          }
         }
         // What catches the light on it, over all else (Mid and High): the rain's rings and splashes, and the lights it
         // mirrors.
@@ -1056,6 +1087,15 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
             float lap = deep + 0.01 * sin(time * 1.5 + waterWorld.x * 1.9 + waterWorld.z * 0.7);
             float froth = textureLod(rippleMap, carried * 0.45 + vec2(time * 0.012, 0.0), 1.5).b;
             foam = smoothstep(0.003, 0.012, lap) * (1.0 - smoothstep(0.02, 0.05 + 0.08 * froth, lap)) * (0.35 + 0.65 * froth);
+            if (details > 1.5) {
+              // Pockets of froth break up the contact line. A second band only catches the tops of
+              // ripples, and the bed loses red light faster than green or blue as it recedes.
+              float bubbles = smoothstep(.36,.77,.31 + capillary + smallCrest * .49 + .34 * froth);
+              foam *= .51 + .49 * bubbles;
+              float fringe = 1.0 - smoothstep(.012,.074,abs(lap - .114 - .086 * froth));
+              foam = max(foam, fringe * bubbles * resolved * .65);
+              top *= mix(vec3(1.0), vec3(.79,.96,1.015), smoothstep(.04,1.2,deep) * (1.0 - glance));
+            }
             // Along the banks of a pool that runs on towards the camera the eye looks down into the water, and its
             // thin edge is wide in the picture: the foam there would be a pale band along the whole bank.
             foam *= 1.0 - 0.85 * step(-1000.0, bankBack) * smoothstep(0.6, 1.3, waterWorld.z);
@@ -1079,6 +1119,11 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
         }
         // The line is soft, so that High's depth blur, which sees the pit behind the water, does not break it.
         face = mix(face, skyMiddle * mirrorTint, 0.1 * (1.0 - smoothstep(0.0, 0.07, under)));
+        if (details > 1.5 && body.w <= 0.0 && isTop < 0.5) {
+          float glimmer = texture2D(rippleMap, vec2(carried.x * .21, under * .6 + .028 * time)).b;
+          float line = 1.0 - smoothstep(.004,.033,abs(under - .018 - .014 * glimmer));
+          face += skyGlow * mirrorTint * weather.y * (.086 * line + .036 * exp(-under * 3.0)) * glimmer;
+        }
         if (body.w > 0.0) {
           // Shallow water: under its bed the street is cut through, dark and cool as the ground's own front.
           float ground = smoothstep(body.w - 0.02, body.w + 0.03, under);
@@ -1404,14 +1449,15 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
       ringNext = (ringNext + 1) % RINGS;
     },
     setSize(width: number, height: number, tier: Tier) {
-      details.value = tier === 'low' ? 0 : 1;
+      details.value = tier === 'low' ? 0 : tier === 'ultra' ? 3 : tier === 'high' ? 2 : 1;
       uniforms.resolution.value.set(width, height);
       // What is near, mirrored as it is: Mid and High, which draw in a linear picture of their own as this does. A
       // third of the picture's size: the ripples soften it anyway, and a tablet's High stays within its memory.
-      if (tier === 'low' || !pools.length) {
+      if (!hasLens(tier) || !pools.length) {
         nearTarget?.dispose(); nearTarget = null; uniforms.nearOn.value = 0; uniforms.nearMirror.value = nothingNear;
       } else {
-        const nw = Math.max(1, Math.ceil(width / 3)), nh = Math.max(1, Math.ceil(height / 3));
+        const divisor = tier === 'ultra' ? 2 : 3;
+        const nw = Math.max(1, Math.ceil(width / divisor)), nh = Math.max(1, Math.ceil(height / divisor));
         nearTarget ??= new WebGLRenderTarget(nw, nh, { type: HalfFloatType, stencilBuffer: false });
         nearTarget.texture.name = 'water-near';
         nearTarget.setSize(nw, nh);
@@ -1420,7 +1466,7 @@ export function createWater(chapter: ChapterData, look: { colour: string; opacit
         nothingNear.dispose();
       }
       // Shallow water shows its own bed, not what is behind it: it needs no copy.
-      if (tier !== 'high' || !pools.length || kind.bed > 0) { target?.dispose(); target = null; uniforms.refractOn.value = 0; uniforms.refraction.value = null; return; }
+      if (!hasSunShadows(tier) || !pools.length || kind.bed > 0) { target?.dispose(); target = null; uniforms.refractOn.value = 0; uniforms.refraction.value = null; return; }
       const w = Math.max(1, Math.ceil(width / 2)), h = Math.max(1, Math.ceil(height / 2));
       target ??= new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false, stencilBuffer: false });
       target.texture.name = 'water-refraction';

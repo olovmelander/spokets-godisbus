@@ -184,8 +184,8 @@ describe('the wind in the characters’ details', () => {
     for (const who of ['mamma', 'pappa', 'moa', 'bertil'] as const) {
       const rig = createRehearsalRig(who);
       expect(rig.group.children.filter((child) => child instanceof Mesh)).toHaveLength(1);
-      // Its seventeen parts and the mouth that speaks (src/render/talk.ts), all in the one draw.
-      expect((rig.group.children[0] as InstancedMesh).count).toBe(18);
+      // Its thirty-two parts and the mouth that speaks (src/render/talk.ts), all in the one draw.
+      expect((rig.group.children[0] as InstancedMesh).count).toBe(33);
     }
     let meshes = 0;
     createPlayerStandIn().group.traverse((node) => { if (node instanceof Mesh) meshes++; });

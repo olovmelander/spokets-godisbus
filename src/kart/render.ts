@@ -1,3 +1,4 @@
+import { pixelRatioFor, type Tier } from '../render/quality';
 import * as THREE from 'three';
 import type { KartEvent, KartRace } from './sim/race';
 import type { Track } from './sim/track';
@@ -8,7 +9,7 @@ import { createEffects } from './visual/effects';
 import { createChaseCamera, type CameraMode } from './visual/camera';
 import { toyKart, toyMaterial, wheelGeometry, WHEELS } from './visual/toys';
 
-export interface KartViewOptions { calm: boolean; tier: 'low' | 'mid' | 'high' }
+export interface KartViewOptions { calm: boolean; tier: Tier }
 export type KartViewMode = CameraMode;
 const HOP_TIME = .24;
 
@@ -34,17 +35,17 @@ function release(root: THREE.Object3D): void {
  * The karts stay for the whole visit; the course they stand on is built when a race on a new course is first drawn. */
 export function createKartView(canvas: HTMLCanvasElement, { calm, tier }: KartViewOptions) {
   const low = tier === 'low';
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !low, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, low ? 1 : tier === 'mid' ? 1.5 : 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !low && tier !== 'phone', alpha: false, powerPreference: 'high-performance' });
+  const shadowSize = { low: 0, phone: 512, mid: 1024, high: 2048, ultra: 4096 }[tier];
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = !low;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .15, 1400);
-  const anisotropy = Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+  const anisotropy = Math.min(low ? 2 : tier === 'phone' ? 4 : tier === 'ultra' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
   function build(track: Track) {
     const group = new THREE.Group(); group.name = `course:${track.id}`; scene.add(group);
     const world = createWorld(track, { low, anisotropy }); group.add(world.group);
-    const air = createAtmosphere(scene, group, track, { calm, shadows: low ? 0 : tier === 'mid' ? 1024 : 2048 });
+    const air = createAtmosphere(scene, group, track, { calm, shadows: Math.min(shadowSize, renderer.capabilities.maxTextureSize) });
     const scenery = createScenery(track, world, { low, calm }); group.add(scenery.group);
     return { track, group, world, air, scenery, effects: createEffects(track, group, { low, calm }), chase: createChaseCamera(camera, track, { calm }), point: track.point(0) };
   }
@@ -76,7 +77,9 @@ export function createKartView(canvas: HTMLCanvasElement, { calm, tier }: KartVi
   function resize(width = canvas.clientWidth, height = canvas.clientHeight) {
     if (disposed) return;
     const w = Math.max(1, width), h = Math.max(1, height);
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    const dpr = Math.min(window.devicePixelRatio || 1, low ? 1 : tier === 'phone' ? 1.25 : tier === 'mid' ? 1.5 : 3);
+    renderer.setDrawingBufferSize(w, h, pixelRatioFor(tier, w, h, dpr));
+    camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   resize();
   return {

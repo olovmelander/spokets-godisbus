@@ -5,8 +5,8 @@ const COMPONENT = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
 const MIB = 1024 * 1024;
 const MB = 1e6;
-export const PIXEL_CAPS = { low: 1e6, mid: 1.6e6, high: 3.5e6 };
-export const GPU_BUDGETS = { low: 100 * MB, mid: 150 * MB, high: 260 * MB };
+export const PIXEL_CAPS = { low: 1e6, phone: 1.2e6, mid: 1.6e6, high: 3.5e6, ultra: 3840 * 2160 };
+export const GPU_BUDGETS = { low: 100 * MB, phone: 135 * MB, mid: 150 * MB, high: 260 * MB, ultra: 480 * MB };
 export const HIGH_TARGET_BUDGET = 110 * MB;
 export const REFERENCE_VIEWPORT = { width: 1440, height: 900, devicePixelRatio: 2 };
 const CHAPTER_PACKS = new Set(['prolog', 'garden', 'granskog', 'myr', 'myren', 'berg', 'berget', 'norrsken', 'epilog', 'byn', 'forsen']);
@@ -185,12 +185,20 @@ export function estimateBuild(packs) {
       const pixels = width * height;
       const canvasBytes = pixels * 8; // RGBA8 + a conservative four-byte depth allocation; no MSAA.
       const targets = tier === 'low' ? 0 : pixels * 20; // two RGBA16F colours + DEPTH24 (four bytes).
-      const halfTargets = tier === 'high' ? Math.ceil(width / 2) * Math.ceil(height / 2) * 24 : 0; // blur, glow, water.
-      const shadowBytes = tier === 'high' ? 1024 * 1024 * 8 : 0;
-      // The light shafts (src/render/light-shafts.ts): two single-channel R8 targets at a quarter of each side.
-      const shaftTargets = tier === 'low' ? 0 : Math.ceil(width / 4) * Math.ceil(height / 4) * 2;
-      const renderTargetBytes = targets + halfTargets + shaftTargets + shadowBytes;
-      const knownProceduralTextureBytes = tier === 'low' ? 0 : 32 ** 3 * 8 + 32 ** 2 * 4; // LUT + flow.
+      const lens = tier !== 'low' && tier !== 'phone';
+      const sun = tier === 'high' || tier === 'ultra';
+      const fraction = divisor => Math.ceil(width / divisor) * Math.ceil(height / divisor);
+      // A chapter with open water is the upper bound. Each blur pass stores RGBA16F and
+      // occlusion uses two single-channel targets, even on Medium. Bloom includes all mips.
+      const share = Math.min(.5, Math.sqrt((tier === 'ultra' ? 1.44e6 : .36e6) / pixels));
+      const blur = Math.ceil(width * share) * Math.ceil(height * share) * 16;
+      const lensBytes = lens ? blur + fraction(2) * 2 + fraction(4) * 2 : 0;
+      const mirror = lens ? fraction(tier === 'ultra' ? 2 : 3) * 12 : 0;
+      const refraction = sun ? fraction(2) * 8 : 0;
+      const shadowBytes = sun ? (tier === 'ultra' ? 2048 : 1024) ** 2 * 8 : 0;
+      const bloom = sun ? Math.ceil(fraction(2) * 8 * 4 / 3) : 0;
+      const renderTargetBytes = targets + lensBytes + mirror + refraction + shadowBytes + bloom;
+      const knownProceduralTextureBytes = Math.ceil(256 ** 2 * 4 * 4 / 3) + (tier === 'low' ? 0 : 32 ** 3 * 8 + 32 ** 2 * 4);
       const knownBytes = sum([assetBytes, canvasBytes, renderTargetBytes, knownProceduralTextureBytes]);
       if (knownBytes > GPU_BUDGETS[tier]) fail(`${name}/${tier} known estimate exceeds ${GPU_BUDGETS[tier] / MB} MB`);
       if (tier === 'high' && renderTargetBytes > HIGH_TARGET_BUDGET) fail('High offscreen targets exceed 110 MB');

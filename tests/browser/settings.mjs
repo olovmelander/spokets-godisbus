@@ -145,6 +145,15 @@ try {
     await frames(page);
     assert.deepEqual(progress(await state()), before, 'Low preserves paused position, candy, flags and simulation');
     check('explicitly choosing the current tier saves it and removes ?tier', (await state()).settings.graphics === 'low' && !(new URL(page.url())).searchParams.has('tier'));
+    for (const tier of ['phone', 'mid', 'ultra']) {
+      const button = '#graphics' + tier[0].toUpperCase() + tier.slice(1);
+      await page.click(button, { timeout: 90000 });
+      await until(info, i => i.tier === tier, tier + ' becomes active');
+      await frames(page);
+      assert.deepEqual(progress(await state()), before, tier + ' preserves the paused game');
+      check(tier + ' is saved and marked', (await state()).settings.graphics === tier &&
+        await page.getAttribute(button, 'aria-checked') === 'true');
+    }
     await page.click('#graphicsHigh');
     await until(info, (i) => i.tier === 'high', 'manual High becomes active');
     await frames(page);

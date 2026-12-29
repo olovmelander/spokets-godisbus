@@ -204,7 +204,7 @@ export function createFauna(context: ExtraContext): ViewExtra | null {
       time.value = clock;
       if (storm?.calm) calm = Math.min(1, Math.max(0, calm + (frame.flags.has(storm.calm) ? 1 : -1) * (frame.still ? 1 : frame.dt / 3)));
       const now: Now = {
-        t: clock, dt, still: frame.still, share: frame.tier === 'high' ? 1 : 0.6, x: frame.x, y: frame.y,
+        t: clock, dt, still: frame.still, share: (frame.tier === 'high' || frame.tier === 'ultra') ? 1 : 0.6, x: frame.x, y: frame.y,
         cx: camera.position.x, cz: camera.position.z, slope: Math.tan((camera.fov * Math.PI) / 360) * camera.aspect,
         cy: camera.position.y, rise: Math.tan((camera.fov * Math.PI) / 360),
         day: storm?.rain || plan.place === 'dusk' ? 0 : 1 - smooth(((frame.darkness ?? 0) - 0.25) / 0.4),
