@@ -8,6 +8,8 @@ through the yard, the spruce forest, past the brook and over the misty bog, up t
   and follows the full story through the epilogue and on through Äventyr 2. The bonus chapter
   [Byn](https://olovmelander.github.io/spokets-godisbus/?course=byn) lies between the two adventures and is also available
   from chapter selection. `HANDOVER.md` records the remaining art and device checkpoints.
+- [Compare the two graphics passes](https://olovmelander.github.io/spokets-godisbus/comparison/).
+  Drag the divider across 25 scenes, zoom in, or compare all five presets in Forest and Bog.
 - **Run it:** `npm ci`, then `npm run dev` and open `http://localhost:5173/spokets-godisbus/?debug`.
   - It needs the KTX-Software `ktx` tool for the asset build; `HANDOVER.md` says how to install it.
   - `npm test` runs the simulation tests and the robot; `npm run build && npm run test:browser` plays it in a

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="data:,">
+  <title>Spökets Godisbus · Before &amp; after</title>
+  <style>/* styles */</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <p class="k">Spökets Godisbus &nbsp; / &nbsp; 25 scenes</p>
+      <h1>Before &amp; after</h1>
+      <p class="intro">Drag the divider. Tap 2× to zoom in.</p>
+    </div>
+    <nav aria-label="Scenes">
+      <button id="prev" aria-label="Previous scene">←</button>
+      <select id="jump" aria-label="Choose scene"></select>
+      <button id="next" aria-label="Next scene">→</button>
+    </nav>
+  </header>
+  <div class="versions">
+    <label>Left<select id="pickA" aria-label="Left view"></select></label>
+    <label>Right<select id="pickB" aria-label="Right view"></select></label>
+    <div>All presets in <button id="forest">Forest</button> and <button id="bog">Bog</button></div>
+  </div>
+  <div id="scene" aria-busy="true">
+    <img id="after" alt="">
+    <div id="mask"><img id="before" alt=""></div>
+    <span id="tagOld" class="tag"></span>
+    <span id="tagNew" class="tag"></span>
+    <div class="rule"></div>
+    <button id="zoom" aria-label="Zoom scene" aria-pressed="false">2×</button>
+    <div id="loadingView" role="status">
+      <span id="statusText">Loading images…</span>
+      <button id="retry" hidden>Try again</button>
+      <noscript>Enable JavaScript to compare scenes.</noscript>
+    </div>
+  </div>
+  <div class="peel">
+    <button id="old">Before</button>
+    <input id="split" type="range" min="0" max="100" step="1" value="38" aria-label="Percentage of left view shown">
+    <button id="both">Split</button>
+    <button id="new">After</button>
+  </div>
+  <section aria-live="polite">
+    <div class="top"><h2 id="title"></h2><span id="count"></span></div>
+    <p id="note"></p>
+    <div class="meter">
+      <div><b id="nameA"></b><span id="metricA"></span></div>
+      <div><b id="nameB"></b><span id="metricB"></span></div>
+      <div><b>Viewport</b>1000 × 600</div>
+    </div>
+  </section>
+  <p class="notice">Both captures use the same camera and animation time. Forest and Bog show all five presets.
+    The figures show draw calls and graphics memory measured in Chromium with the public characters and software WebGL.</p>
+  <!-- download -->
+</main>
+<script id="captures" type="application/json">[]</script>
+<script>/* controls */</script>
+</body>
+</html>

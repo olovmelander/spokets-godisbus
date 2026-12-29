@@ -1,5 +1,12 @@
 # Graphics audit and preset guide
 
+[Open the interactive comparison](https://olovmelander.github.io/spokets-godisbus/comparison/).
+Use the arrows or scene list to change the view. Drag across the picture or tap **Before**,
+**Split** and **After**. Tap **2×** to zoom. In the
+[forest](https://olovmelander.github.io/spokets-godisbus/comparison/#forest) and
+[bog](https://olovmelander.github.io/spokets-godisbus/comparison/#bog), choose either side’s preset.
+The page opens with two images. **Save offline copy** downloads all 25 scenes in one HTML file.
+
 ## What to look for
 
 The camera is close enough that a single grass blade can be taller than Elof. Read the
@@ -90,6 +97,14 @@ tracked allocation was 108.5 MB. The largest asset texture edge was 1969 pixels.
 These maxima may come from different frames.
 
 ## Reproducing the review
+
+The published comparison uses the public figures. The source captions and measurements live
+in `docs/comparison/scenes.json`. The 58 lossless WebP files come from the matching public
+captures described below. Keep the two passes at the same camera marks and use only frames
+with no private requests. The offline download is generated from these same files.
+
+Run `npm run build` then `npm run preview` to open `/spokets-godisbus/comparison/` locally.
+Run `node tests/browser/comparison.mjs` to check the built page and its offline copy.
 
 Build the asset packs first with `npm run assets`. From the project root on Linux or macOS run
 

@@ -64,6 +64,7 @@ export const SUITES = [
   ['shared-home', 43],
   ['home-console', 160],
   ['aventyr2', 91],
+  ['comparison', 7],
 ];
 
 /** The files in tests/browser that are not suites: what the suites share, and this list's own two files. */

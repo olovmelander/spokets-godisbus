@@ -1,0 +1,202 @@
+[
+  {
+    "id": "garden",
+    "title": "Trädgården · Watering can",
+    "text": "Look at the wooden ghost beside the watering can. You can see its painted eye, fists, carved pocket and laced shoes in profile. Grass seed heads rise above the sweets.",
+    "before": {"src":"images/garden-before.webp","calls":107,"mb":"94.8"},
+    "after": {"src":"images/garden-after.webp","calls":111,"mb":"96.3"},
+    "extra": {}
+  },
+  {
+    "id": "forest",
+    "title": "Granskogen · Forest floor",
+    "text": "Sunlight reaches the moss and the trunks through the same gaps in the canopy. Look for pale lichen hanging under the branch and small white flowers by the path.",
+    "before": {"src":"images/forest-before.webp","calls":126,"mb":"103.3"},
+    "after": {"src":"images/forest-after.webp","calls":130,"mb":"105.2"},
+    "extra": {"Low":{"src":"images/forest-low.webp","calls":66,"mb":"33.4"},"Phone":{"src":"images/forest-phone.webp","calls":89,"mb":"47.3"},"Medium":{"src":"images/forest-medium.webp","calls":96,"mb":"50.1"},"High":{"src":"images/forest-high.webp","calls":107,"mb":"61.6"}}
+  },
+  {
+    "id": "bog",
+    "title": "Myren · Crossing",
+    "text": "Look along the bank for the foot of the reeds. Compare the boards, bolts and damp lower posts of the steps, then the light on the ghost and its shoes.",
+    "before": {"src":"images/bog-before.webp","calls":124,"mb":"99.5"},
+    "after": {"src":"images/bog-after.webp","calls":125,"mb":"101.2"},
+    "extra": {"Low":{"src":"images/bog-low.webp","calls":61,"mb":"23.6"},"Phone":{"src":"images/bog-phone.webp","calls":71,"mb":"40.3"},"Medium":{"src":"images/bog-medium.webp","calls":99,"mb":"43.9"},"High":{"src":"images/bog-high.webp","calls":103,"mb":"55.1"}}
+  },
+  {
+    "id": "mountain",
+    "title": "Berget · Summit",
+    "text": "The granite has broken seams and pale mineral veins, with juniper and dry grass at its foot. A narrow band of cloud catches the warm light over the ridge.",
+    "before": {"src":"images/mountain-before.webp","calls":108,"mb":"93.4"},
+    "after": {"src":"images/mountain-after.webp","calls":112,"mb":"94.4"},
+    "extra": {}
+  },
+  {
+    "id": "village-shop",
+    "title": "Byn · Shop",
+    "text": "At the shop the ghost faces left. Zoom in on the grain of the wood, the white dot in the eye and the painted spots on the carved pocket. Compare Elof’s freckles, pinstripes and cuffs.",
+    "before": {"src":"images/village-shop-before.webp","calls":89,"mb":"87.2"},
+    "after": {"src":"images/village-shop-after.webp","calls":89,"mb":"88.0"},
+    "extra": {}
+  },
+  {
+    "id": "finale",
+    "title": "Norrsken · Under the lights",
+    "text": "The evening light catches the edge of the wooden ghost. Compare the juniper, the white flowers and the lit sweets against the ridge. The carved pocket and the paper bag are separate objects.",
+    "before": {"src":"images/finale-before.webp","calls":98,"mb":"90.5"},
+    "after": {"src":"images/finale-after.webp","calls":102,"mb":"91.5"},
+    "extra": {}
+  },
+  {
+    "id": "storm-forest",
+    "title": "Stormskogen · Nightfall",
+    "text": "There are no sunbeams in the storm. Look for the cold glints on the wrapped sweets and seed heads, and for the ghost’s eye against its pale wood.",
+    "before": {"src":"images/storm-forest-before.webp","calls":123,"mb":"95.1"},
+    "after": {"src":"images/storm-forest-after.webp","calls":127,"mb":"96.9"},
+    "extra": {}
+  },
+  {
+    "id": "brook",
+    "title": "Granskogen · Brook",
+    "text": "Follow the low mist between the trunks behind the water. Fine spruce sprays and groups of starflowers break up the green beside the brook.",
+    "before": {"src":"images/brook-before.webp","calls":148,"mb":"106.6"},
+    "after": {"src":"images/brook-after.webp","calls":150,"mb":"108.5"},
+    "extra": {}
+  },
+  {
+    "id": "flarken",
+    "title": "Flärken · Water and reeds",
+    "text": "Look across the reeds into the low mist. The ghost turns towards the camera and its shoes stand out in the cool light above the water.",
+    "before": {"src":"images/flarken-before.webp","calls":145,"mb":"97.2"},
+    "after": {"src":"images/flarken-after.webp","calls":147,"mb":"98.1"},
+    "extra": {}
+  },
+  {
+    "id": "home",
+    "title": "Prolog · Breakfast",
+    "text": "Compare the light along the edges of the family figures and the ghost’s carved pocket and shoes on the table. This scene keeps the morning sun and the original positions around the table.",
+    "before": {"src":"images/home-before.webp","calls":86,"mb":"83.9"},
+    "after": {"src":"images/home-after.webp","calls":86,"mb":"84.7"},
+    "extra": {}
+  },
+  {
+    "id": "storm-garden",
+    "title": "Stormgården · Cat in the rain",
+    "text": "Compare the edge of the yellow raincoat against the wet foliage. Dark clouds shade the garden while the blue light separates the figures from the leaves.",
+    "before": {"src":"images/storm-garden-before.webp","calls":112,"mb":"99.3"},
+    "after": {"src":"images/storm-garden-after.webp","calls":114,"mb":"100.2"},
+    "extra": {}
+  },
+  {
+    "id": "finale-reunion",
+    "title": "Norrsken · Reunion",
+    "text": "The wider shot shows how reflected sky light traces the edges of the figures. The story poses still control where they look.",
+    "before": {"src":"images/finale-reunion-before.webp","calls":109,"mb":"90.5"},
+    "after": {"src":"images/finale-reunion-after.webp","calls":115,"mb":"91.5"},
+    "extra": {}
+  },
+  {
+    "id": "epilogue",
+    "title": "Epilog · Home again",
+    "text": "Compare the family figures in the window light. Check how the new outlines and painted details read from across the room.",
+    "before": {"src":"images/epilogue-before.webp","calls":87,"mb":"77.5"},
+    "after": {"src":"images/epilogue-after.webp","calls":87,"mb":"78.4"},
+    "extra": {}
+  },
+  {
+    "id": "village",
+    "title": "Byn · Village street",
+    "text": "Look at the cloud cover over the street and how the sky light picks out the characters against the buildings.",
+    "before": {"src":"images/village-before.webp","calls":111,"mb":"90.5"},
+    "after": {"src":"images/village-after.webp","calls":111,"mb":"91.3"},
+    "extra": {}
+  },
+  {
+    "id": "storm-evening",
+    "title": "Stormkvällen · Evening indoors",
+    "text": "The evening light is subdued indoors. Look for small changes in the painted faces, clothes and boots of the public figures.",
+    "before": {"src":"images/storm-evening-before.webp","calls":125,"mb":"83.4"},
+    "after": {"src":"images/storm-evening-after.webp","calls":125,"mb":"84.3"},
+    "extra": {}
+  },
+  {
+    "id": "storm-village",
+    "title": "Stormbyn · Rainy street",
+    "text": "Compare the reflections on the wet road with the cool light on the figures. The original street lighting remains in place.",
+    "before": {"src":"images/storm-village-before.webp","calls":114,"mb":"91.7"},
+    "after": {"src":"images/storm-village-after.webp","calls":114,"mb":"92.6"},
+    "extra": {}
+  },
+  {
+    "id": "olympia",
+    "title": "Olympia · Hall",
+    "text": "Look at the figure against the hall floor and compare the edge lighting on clothes and hair. The indoor lighting keeps its original direction.",
+    "before": {"src":"images/olympia-before.webp","calls":89,"mb":"100.3"},
+    "after": {"src":"images/olympia-after.webp","calls":89,"mb":"101.2"},
+    "extra": {}
+  },
+  {
+    "id": "river",
+    "title": "Älven · Under the bridge",
+    "text": "Follow the low light over the water. Check the figure’s outline and the surfaces of the sweets against the dark underside of the bridge.",
+    "before": {"src":"images/river-before.webp","calls":132,"mb":"99.2"},
+    "after": {"src":"images/river-after.webp","calls":134,"mb":"100.2"},
+    "extra": {}
+  },
+  {
+    "id": "billsta",
+    "title": "Billsta · Street lights",
+    "text": "Compare the cool sky with the warm windows and the edges of the figures in front of the buildings.",
+    "before": {"src":"images/billsta-before.webp","calls":112,"mb":"99.1"},
+    "after": {"src":"images/billsta-after.webp","calls":115,"mb":"100.1"},
+    "extra": {}
+  },
+  {
+    "id": "storm-eye",
+    "title": "Stormögat · The meeting",
+    "text": "Look at the figures against the cool background. The light on their edges follows the direction of the scene lighting.",
+    "before": {"src":"images/storm-eye-before.webp","calls":130,"mb":"95.8"},
+    "after": {"src":"images/storm-eye-after.webp","calls":131,"mb":"96.7"},
+    "extra": {}
+  },
+  {
+    "id": "next-morning",
+    "title": "Morgonen · Breakfast",
+    "text": "Look for Elof’s freckles, blue eyes, shirt and pockets in the morning light. These camera marks use the public figures.",
+    "before": {"src":"images/next-morning-before.webp","calls":102,"mb":"81.5"},
+    "after": {"src":"images/next-morning-after.webp","calls":102,"mb":"82.4"},
+    "extra": {}
+  },
+  {
+    "id": "home-sofa",
+    "title": "Prolog · Sofa",
+    "text": "A second angle on the room. Follow the highlights on the characters’ silhouettes in front of the sofa.",
+    "before": {"src":"images/home-sofa-before.webp","calls":84,"mb":"83.9"},
+    "after": {"src":"images/home-sofa-after.webp","calls":84,"mb":"84.7"},
+    "extra": {}
+  },
+  {
+    "id": "garden-boulder-left",
+    "title": "Trädgården · Approach",
+    "text": "Look for the seed heads and pale flowers as the camera approaches the rock. The taller growth stays behind the path.",
+    "before": {"src":"images/garden-boulder-left-before.webp","calls":107,"mb":"94.8"},
+    "after": {"src":"images/garden-boulder-left-after.webp","calls":111,"mb":"96.3"},
+    "extra": {}
+  },
+  {
+    "id": "garden-boulder-middle",
+    "title": "Trädgården · At the boulder",
+    "text": "Follow the patches of light across the leaves and rock, and look at the highlights on the wrapped sweets.",
+    "before": {"src":"images/garden-boulder-middle-before.webp","calls":108,"mb":"94.8"},
+    "after": {"src":"images/garden-boulder-middle-after.webp","calls":112,"mb":"96.3"},
+    "extra": {}
+  },
+  {
+    "id": "garden-boulder-right",
+    "title": "Trädgården · Beyond the boulder",
+    "text": "The same light and flower groups stay attached to the slope as the camera passes the boulder.",
+    "before": {"src":"images/garden-boulder-right-before.webp","calls":111,"mb":"94.8"},
+    "after": {"src":"images/garden-boulder-right-after.webp","calls":115,"mb":"96.3"},
+    "extra": {}
+  }
+]
