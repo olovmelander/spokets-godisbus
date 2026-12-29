@@ -32,7 +32,11 @@ shows the comparison at equal resolution and how to reproduce the camera marks.
   At 1000 × 600 the new Ultra maximum across those views was 150 draws and 108.5 MB. The separate
   1920 × 1080 garden view rendered internally at 2592 × 1458 and used 191.1 MB.
 - The next check is sustained performance on Olov’s devices. The captures use software WebGL.
-  Any future edits to the approved Blender models belong on Olov’s computer. Nothing deployed.
+  Any future edits to the approved Blender models belong on Olov’s computer.
+- Olov requested a merge and publication through GitHub Pages after the checks pass.
+  The branch includes all changes on `main` through `54ca6a0`. The existing deployment workflow
+  builds the site on a push to `main` and checks the packed models and privacy rules.
+  Verify the deployed game and allow for the ten-minute Pages cache on older sessions.
 
 ## Graphics audit and five presets (29 December 2026)
 
