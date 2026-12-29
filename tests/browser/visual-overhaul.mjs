@@ -90,6 +90,7 @@ const server = await createServer({ root, publicDir: publicSnapshot,
     load(id) {
       if (id !== virtual) return;
       return `export { createView } from ${JSON.stringify(join(root, 'src/render/view.ts'))};
+        export { gpuFailures } from ${JSON.stringify(join(root, 'src/render/gpu-memory.ts'))};
         export { Sim } from ${JSON.stringify(join(root, 'src/sim/sim.ts'))};
         export { COURSES, loadAdventure2 } from ${JSON.stringify(join(root, 'src/content/chapters/index.ts'))};`;
     },
@@ -128,12 +129,15 @@ try {
           drips: sim.drips, flags: sim.flags, ghost: sim.ghost, rollers: sim.rollers, tussocks: sim.tussocks,
           gusts: sim.gusts, help: sim.help, berries: sim.berries, prologue: sim.prologue?.frame,
           scene: item.scene ?? null });
-        return { ...view.info(), warming: view.warming };
+        const info = view.info();
+        const memoryErrors = info.gpu ? f.gpuFailures(info.gpu, info.tier) : ['GPU tracking unavailable'];
+        return { ...info, memoryErrors, warming: view.warming };
       };
     }, { item, tier, framesPerViewport, frameDt });
     for (const [index, [width, height]] of sizes.entries()) {
       await page.setViewportSize({ width, height });
       const info = await page.evaluate(() => window.visualCapture());
+      for (const reason of info.memoryErrors) console.error(reason);
       const name = `${item.name}-${width}x${height}-${tier}`;
       const path = join(output, `${name}.png`);
       rmSync(path, { force: true });
@@ -157,4 +161,4 @@ try {
   writeFileSync(join(output, 'capture-context.json'), JSON.stringify(context, null, 2) + '\n');
 }
 if (context.sourceChangedDuringCapture || results.some(result => !result.captured || !result.withinDrawBudget || result.info.warming || result.errors.length || result.consoleErrors.length
-  || result.missing.length || result.privateRequests.length || result.info.models.some(model => model.startsWith('private/')))) process.exitCode = 1;
+  || result.info.memoryErrors.length || result.missing.length || result.privateRequests.length || result.info.models.some(model => model.startsWith('private/')))) process.exitCode = 1;
