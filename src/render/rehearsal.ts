@@ -6,8 +6,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 type Part = [BufferGeometry, string];
 function painted(...parts: Part[]) {
   const tint = new Color();
+  // Preserve shared vertices wherever possible. The blink morph texture allocates one
+  // texel per vertex, and the non-indexed head would exceed the 2048-pixel asset limit.
+  const indexed = parts.every(([piece]) => piece.index !== null);
   return mergeGeometries(parts.map(([piece, colour]) => {
-    const shape = piece.index ? piece.toNonIndexed() : piece;
+    const shape = !indexed && piece.index ? piece.toNonIndexed() : piece;
     const count = shape.getAttribute('position').count;
     const rgb = new Float32BufferAttribute(new Float32Array(count * 3), 3);
     tint.set(colour);
@@ -37,7 +40,7 @@ export function playerHead() {
   const closed = head.getAttribute('position').clone();
   const end = closed.count;
   let start = end;
-  for (const [part] of eyes) start -= part.index!.count;
+  for (const [part] of eyes) start -= part.getAttribute('position').count;
   for (let i = start; i < end; i++) closed.setY(i, .017 + (closed.getY(i) - .017) * .1);
   head.morphAttributes.position = [closed];
   return head;

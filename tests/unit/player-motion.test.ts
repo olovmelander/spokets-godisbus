@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CLIMB_SPEED, JUMP_SPEED, RUN_SPEED, WALK_SPEED } from '../../src/sim/constants';
 import type { PlayerState } from '../../src/sim/types';
 import { Sim } from '../../src/sim/sim';
+import { TEXTURE_LIMIT } from '../../src/render/gpu-memory';
 import { ankleOf, rolled } from '../../src/render/gait';
 import { createPlayerMotion, createPlayerStandIn, playerPose, STAND_IN_LEGS, strideAt } from '../../src/render/player-motion';
 import { createModelRig, STANDING, type Pose } from '../../src/render/rig';
@@ -44,6 +45,24 @@ describe('the player’s shared motion', () => {
         posed.lean += .3; posed.armR = 2.4; posed.kneeL += .4;
       }
     }
+  });
+
+  it('blinks with the cast without exceeding the asset texture limit or moving his cheeks', () => {
+    const body = createPlayerStandIn(), head = body.group.getObjectByName('player-head') as Mesh;
+    const open = head.geometry.getAttribute('position'), closed = head.geometry.morphAttributes.position![0]!;
+    expect(open.count).toBeLessThanOrEqual(TEXTURE_LIMIT);
+    expect(closed.count).toBe(open.count);
+    let moved = 0;
+    for (let i = 0; i < open.count; ++i) {
+      if (open.getY(i) === closed.getY(i)) continue;
+      expect(open.getX(i)).toBeGreaterThan(.12);
+      expect(Math.abs(open.getZ(i))).toBeLessThan(.14);
+      moved++;
+    }
+    expect(moved).toBeGreaterThan(0);
+    body.face(0, 0, .8);
+    expect(head.morphTargetInfluences![0]).toBe(.8);
+    body.dispose();
   });
 
   it('keeps the stand-in mouth target at its visible lips through growth and head turns', () => {
