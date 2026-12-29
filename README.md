@@ -13,11 +13,12 @@ through the yard, the spruce forest, past the brook and over the misty bog, up t
   - `npm test` runs the simulation tests and the robot; `npm run build && npm run test:browser` plays it in a
     browser.
   - `?bench` measures for half a minute; `dev/menus.html` shows the controls and messages without the game.
-  - Paus includes *Följ fingret*, saved *Auto / Låg / Mellan / Hög* graphics, and the keyboard/controller
+  - Paus includes *Följ fingret*, saved *Auto / Låg / Mobil / Mellan / Hög / Ultra* graphics, and the keyboard/controller
     reference. The bag, G or gamepad View opens the album.
   - The title supports separate local players, each with their own progress and settings. Pause →
     *Till startsidan* returns to it; reset/removal ask for confirmation.
-  - `?tier=low`, `mid` or `high` temporarily overrides saved graphics for inspection.
+  - `?tier=low`, `phone`, `medium` (also `mid`), `high` or `ultra` temporarily overrides saved graphics.
+    [Visual audit and preset guide](docs/graphics-presets.md) covers the adventures and Godisracet.
 - **The plan:** [`docs/game-plan.md`](docs/game-plan.md), covering:
   - the design, and the art direction after *Unravel*;
   - the technology: Three.js r187 (`WebGLRenderer`), Vite, Blender and GitHub Pages;

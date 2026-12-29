@@ -18,8 +18,6 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); talk.reset(); });
 
 const DT = 1 / 60;
-/** The rehearsal figure's mouth: its last part (src/render/rig.ts). */
-const MOUTH = 17;
 const scene = stormkvall.scenes!.find((one) => one.id === 'kvall')!;
 const LINE = 'Strömmen gick! Jag tänder ljusen.';
 const UPPER = ['turn', 'nod', 'tilt', 'twist', 'lean', 'armL', 'armR', 'elbowL', 'elbowR'] as const;
@@ -50,7 +48,8 @@ function hold(reading: number, calm = false) {
 /** How tall the rehearsal figure's mouth is drawn: the length of its part's upright. */
 const mouthOf = (stage: Stage, who: Role) => {
   const mesh = stage.actors.get(who)!.rig.group.children[0] as InstancedMesh, m = new Matrix4();
-  mesh.getMatrixAt(MOUTH, m);
+  // The speaking mouth is always the last instance, after the attached details.
+  mesh.getMatrixAt(mesh.count - 1, m);
   return new Vector3().setFromMatrixColumn(m, 1).length();
 };
 
