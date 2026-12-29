@@ -45,6 +45,15 @@ function compile(material: Material): WebGLProgramParametersWithUniforms {
   return shader;
 }
 
+function programKeys(scene: Scene) {
+  const keys = new Map<Material, string>();
+  scene.traverse((object) => {
+    const material = (object as Mesh).material;
+    for (const one of Array.isArray(material) ? material : material ? [material] : []) keys.set(one, one.customProgramCacheKey());
+  });
+  return keys;
+}
+
 const patched = (root: Group | Scene) => {
   const found = new Set<MeshStandardMaterial>();
   root.traverse((object) => {
@@ -133,11 +142,26 @@ describe('the visual upgrade: wood, moss and the wet', () => {
     expect(patchedIn(ctx.scene)).toBe(0);
     surfaces.apply(ctx.scene, 'phone');
     expect(patchedIn(ctx.scene)).toBe(0);
+    const original = programKeys(ctx.scene);
     surfaces.apply(ctx.scene, 'ultra');
     const installed = patchedIn(ctx.scene);
     expect(installed).toBeGreaterThan(0);
-    surfaces.apply(ctx.scene, 'low'); surfaces.apply(ctx.scene, 'high');
+    const sample = patched(ctx.scene)[0]!;
+    const richKey = sample.customProgramCacheKey();
+    const uniforms = compile(sample).uniforms;
+    for (const tier of ['low', 'phone', 'mid'] as const) {
+      surfaces.apply(ctx.scene, tier);
+      expect(patchedIn(ctx.scene)).toBe(0);
+      expect(sample.customProgramCacheKey()).toBe(original.get(sample));
+      const lean = compile(sample);
+      expect(lean.fragmentShader).not.toContain('liftWetness');
+      expect(lean.vertexShader).not.toContain('liftWorld');
+      expect(lean.uniforms.liftPlace).toBe(uniforms.liftPlace);
+    }
+    surfaces.apply(ctx.scene, 'high');
     expect(patchedIn(ctx.scene)).toBe(installed);
+    expect(sample.customProgramCacheKey()).toBe(richKey);
+    expect(compile(sample).fragmentShader).toContain('liftWetness');
 
     const high = context(STORY.find((c) => c.id === 'granskog')!);
     const started = createSurfaces(high);
@@ -192,14 +216,23 @@ describe('the visual upgrade: wood, moss and the wet', () => {
       puddles.update(frame({ tier: 'high' }));
       puddles.patch!(ctx.scene);
       expect(wet(ctx.scene)).toEqual([]);
+      const original = programKeys(ctx.scene);
       puddles.patch!(ctx.scene, 'ultra');
       const first = wet(ctx.scene)[0]!;
+      const wetKey = first.customProgramCacheKey();
       const shader = compile(first);
       expect(shader.uniforms.wetOn!.value).toBe(1);
       puddles.patch!(ctx.scene, 'low');
       expect(shader.uniforms.wetOn!.value).toBe(0);
+      expect(first.customProgramCacheKey()).toBe(original.get(first));
+      const dry = compile(first);
+      expect(dry.fragmentShader).not.toContain('wetFresnel');
+      expect(dry.vertexShader).not.toContain('wetWorld');
+      expect(dry.uniforms.wetOn).toBe(shader.uniforms.wetOn);
       puddles.patch!(ctx.scene, 'phone');
       expect(shader.uniforms.wetOn!.value).toBe(1);
+      expect(first.customProgramCacheKey()).toBe(wetKey);
+      expect(compile(first).fragmentShader).toContain('wetFresnel');
     });
 
     it('knows the lit windows of a street and of a building, and only of a building that is lit', () => {

@@ -294,6 +294,7 @@ export function createSurfaces(context: ExtraContext) {
   // Only an explicit renderer warm-up can opt into a more expensive shader. A normal
   // simulation frame may change uniform values, never the material program.
   let preparedTier: ExtraFrame['tier'] | null = null;
+  const enabled = () => preparedTier === null || hasSunShadows(preparedTier);
   return {
     /** Patches the moss and the carved wood in `root`. Again at each warm-up: only new ones are touched. */
     apply(root: Object3D, warmTier?: ExtraFrame['tier']) {
@@ -301,7 +302,7 @@ export function createSurfaces(context: ExtraContext) {
         preparedTier = warmTier;
         shared.liftPlace.value.x = hasSunShadows(warmTier) ? 2 : 0;
       }
-      if (preparedTier !== null && !hasSunShadows(preparedTier)) return;
+      if (!enabled()) return;
       root.traverse((object) => {
         const mesh = object as Mesh;
         if (!mesh.isMesh) return;
@@ -338,11 +339,15 @@ export function createSurfaces(context: ExtraContext) {
     };
     material.userData.liftSurface = own.liftSurface.value;
     const before = material.onBeforeCompile;
-    const key = material.customProgramCacheKey.bind(material);
-    material.customProgramCacheKey = () => `${key()}:lift-surface-v1`;
+    // Three's default key reads onBeforeCompile. Save it before wrapping so a return
+    // to Low, Phone or Medium reuses the original program without the noise code.
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => enabled() ? `${key}:lift-surface-v1` : key;
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
+      // Three keeps the most recently compiled uniform table when reusing a program.
       Object.assign(shader.uniforms, shared, own);
+      if (!enabled()) return;
       shader.vertexShader = 'uniform vec4 liftSurface, liftPools[8], liftPlace;\nvarying vec3 liftWorld, liftLocal, liftPoolV;\n' + NOISE_VERTEX
         + shader.vertexShader.replace('#include <project_vertex>', VERTEX);
       shader.fragmentShader = DECLARE + NOISE + shader.fragmentShader

@@ -105,11 +105,13 @@ export function createPuddles(context: ExtraContext): ViewExtra | null {
     patched.add(material);
     const hold = { value: holds };
     const before = material.onBeforeCompile;
-    const key = material.customProgramCacheKey.bind(material);
-    material.customProgramCacheKey = () => `${key()}:lift-puddles-v1`;
+    // As with the wood and moss, preserve the unmodified program key and source on Low.
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => preparedTier === 'low' ? key : `${key}:lift-puddles-v1`;
     material.onBeforeCompile = (shader, renderer) => {
       before.call(material, shader, renderer);
       Object.assign(shader.uniforms, shared, { wetHold: hold });
+      if (preparedTier === 'low') return;
       shader.vertexShader = 'varying vec3 wetWorld;\n' + shader.vertexShader
         .replace('#include <project_vertex>', 'wetWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>');
       shader.fragmentShader = 'uniform sampler2D wetMap;\nuniform vec3 wetSky, wetLamp;\nuniform vec4 wetLampX, wetLampZ, wetLampOn;\nuniform float wetHold, wetOn;\nvarying vec3 wetWorld;\n' + shader.fragmentShader
