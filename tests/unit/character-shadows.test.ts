@@ -30,6 +30,35 @@ describe('bounded character shadows', () => {
     shadows.setTier('low'); expect(shadows.info().contact).toBe(false);
   });
 
+  it('replaces only the right proxies with animated silhouettes and releases a resized map', () => {
+    const { scene, sun, shadows } = fixture();
+    const root = new Group(), animal = new Group();
+    const body = new Mesh(new PlaneGeometry(), new MeshStandardMaterial());
+    const halo = new Mesh(new PlaneGeometry(), new MeshBasicMaterial({ transparent: true }));
+    scene.add(root, animal); root.add(body, halo);
+    let active = true;
+    shadows.add({ object: root, articulated: true, height: 1, radius: .3, active: () => active });
+    shadows.add({ object: animal, height: .6, radius: .2 });
+    shadows.setTier('high');
+    sun.shadow.map = new WebGLRenderTarget(1024, 1024);
+    shadows.setTier('ultra'); shadows.prepareReceivers(); shadows.update(0, 0, 10);
+    expect(sun.shadow.map).toBeNull();
+    expect(sun.shadow.mapSize.toArray()).toEqual([2048, 2048]);
+    expect(body.castShadow).toBe(true); expect(halo.castShadow).toBe(false);
+    expect(shadows.info()).toMatchObject({ casters: 2, articulated: 1 });
+    active = false; shadows.update(0, 0, 10);
+    expect(body.castShadow).toBe(false);
+    expect(shadows.info()).toMatchObject({ casters: 1, articulated: 0 });
+    active = true;
+    const installed = new Mesh(new PlaneGeometry(), new MeshStandardMaterial());
+    root.remove(body); root.add(installed); shadows.prepareReceivers(); shadows.update(0, 0, 10);
+    expect(installed.castShadow).toBe(true);
+    shadows.setTier('phone'); shadows.update(0, 0, 10);
+    expect(installed.castShadow).toBe(false);
+    expect(shadows.info()).toMatchObject({ characters: 2, contact: true, casters: 0 });
+    shadows.dispose();
+  });
+
   it('shadows only visible characters, ignores hidden ancestors, and respects world scale and support height', () => {
     const { shadows, scene } = fixture();
     const person = new Group(); person.position.set(3, 2, 0); person.scale.setScalar(2); scene.add(person);

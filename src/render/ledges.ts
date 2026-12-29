@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial,
-  Object3D, OctahedronGeometry, SphereGeometry, Vector2, Vector3, type BufferGeometry,
+  BoxGeometry, BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial,
+  Object3D, OctahedronGeometry, SphereGeometry, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BARK_ALONG, BARK_UP, PLANK, barkDetail, barky, notBark } from './bark-detail';
@@ -221,6 +221,25 @@ function twigs(width: number, apart: number): { x: number; draw: [number, number
  * bough's ends, dark at the bough and paler at the tips. Nothing of them is above the line where he stands or in
  * front of the plane he moves in.
  */
+function sprayShape(height: number, width: number) {
+  // A slender spine with paired, swept needles. UVs match the rest of the merged ledge.
+  const positions: number[] = [], uv: number[] = [];
+  const needle = (y: number, reach: number, h: number, w: number, z: number) => {
+    positions.push(-w,y,0, w,y,0, reach,y+h,z, w,y,0, -w,y,0, reach,y+h,z);
+    uv.push(0,0,1,0,.5,1,1,0,0,0,.5,1);
+  };
+  needle(0,0,height,.014,0);
+  for (let n = 0; n < 6; n++) for (const sign of [-1, 1]) {
+    const t = (n + (sign === 1 ? .35 : 0)) / 9;
+    needle(t * height, sign * width * (.94 - .73 * t), .33 * height, .012, sign * .013);
+  }
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  shape.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  shape.computeVertexNormals();
+  return shape;
+}
+
 function needles(width: number): BufferGeometry[] {
   const parts: BufferGeometry[] = [];
   for (const [n, { x, draw: [many, turn] }] of twigs(width, 0.26).entries()) {
@@ -231,7 +250,7 @@ function needles(width: number): BufferGeometry[] {
       const [long, wide] = draws(n * 7 + k + 11);
       const spread = (k / (strands - 1) - 0.5) * 1.2 + (turn - 0.5) * 0.4;
       const tall = (0.16 + 0.34 * near) * (0.65 + 0.5 * long) * (1 - 0.3 * Math.abs(spread));
-      const spray = shaded(new ConeGeometry(0.035 + 0.025 * wide, tall, 4, 1, true).translate(0, tall / 2, 0), front ? '#2a4f31' : '#1d3b26', front ? '#4c7444' : '#335a37', tall);
+      const spray = shaded(sprayShape(tall, .045 + .04 * wide), front ? '#233e2e' : '#172d23', front ? '#6d9145' : '#435831', tall);
       parts.push(spray.rotateX(front ? Math.PI - 0.25 : 0.45 - Math.PI).rotateZ(spread).translate(x + (k - strands / 2) * 0.02, -0.09, front ? -0.24 : -0.5));
     }
   }

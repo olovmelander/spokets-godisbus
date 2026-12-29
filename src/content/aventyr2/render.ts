@@ -165,7 +165,7 @@ function glow(colour: string, size: number, opacity = 1): Mesh {
  * the near shapes to pure black, where Elof is lost. Its vignette is light (the light pass of 6 November 2026): at
  * night darker corners swallowed the ground in front of him and the edges of the scenes.
  */
-const grade = (exposure: number, saturation: number, tint: readonly [number, number, number]) => ({ tint: [...tint] as [number, number, number], exposure, contrast: 1.02, saturation, vignette: 0.3, grain: 0.04 });
+const grade = (exposure: number, saturation: number, tint: readonly [number, number, number]) => ({ tint: [...tint] as [number, number, number], exposure, contrast: 1.012, saturation, vignette: 0.28, grain: 0.019 });
 
 /**
  * The light from the camera's side, out of doors in the storm. The sun stands behind the scene, so this is what
@@ -203,7 +203,7 @@ const LOOKS: Record<string, PlaceLook> = {
   },
   stormskog: {
     ...PLACES.forest,
-    grade: grade(0.98, 0.84, [0.86, 0.97, 1.1]),
+    grade: grade(1.02, 0.87, [0.9, 0.97, 1.08]),
     haze: { colour: '#22333a', near: 4, far: 50 },
     sky: { top: '#081218', middle: '#203238', bottom: '#18262a', glow: '#8fb2b8' },
     hemisphere: { sky: '#86a6b8', ground: '#2c3a24', intensity: NIGHT_SKY },
@@ -263,8 +263,8 @@ const LOOKS: Record<string, PlaceLook> = {
     // Ridges and hay meadows, and the river's own black water.
     far: 'river',
     farBeyond: -70,
-    grade: grade(1.0, 0.84, [1.0, 0.98, 0.9]),
-    haze: { colour: '#2a3226', near: 10, far: 120 },
+    grade: grade(1.04, 0.88, [0.94, 1.0, 1.03]),
+    haze: { colour: '#314450', near: 7, far: 94 },
     sky: { top: '#0e120c', middle: '#2c3426', bottom: '#384230', glow: '#b4b890' },
     hemisphere: { sky: '#a0a88c', ground: '#34382a', intensity: NIGHT_SKY },
     sun: { colour: '#dcd4b0', intensity: 1.6, from: [-7, 5, -4] },
@@ -319,7 +319,7 @@ const DIM: Record<string, number> = { stormkvall: 0.34, stormgard: 0.42, stormsk
 // --- the storm -------------------------------------------------------------------------------------------------
 
 const RAIN_MAX = 420;
-const RAIN_FOR = { low: 150, mid: 290, high: RAIN_MAX } as const;
+const RAIN_FOR = { low: 150, phone: 210, mid: 290, high: RAIN_MAX, ultra: RAIN_MAX } as const;
 /** How near the play plane the camera comes in play, at the least: nearer than this, the box goes with it. */
 const RAIN_OUT = 6;
 /**

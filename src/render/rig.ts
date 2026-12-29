@@ -1,4 +1,5 @@
-import { BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { rounded } from './rehearsal';
+import { Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import type { ChapterData } from '../sim/types';
 import { kneeSupport } from './knee-support';
 import { createArmContact, createHandGrip, createHandHold, type ElbowGuide, type GripTurn } from './arm-contact';
@@ -339,7 +340,7 @@ type JointName = 'root' | 'spine' | 'neck' | 'shoulderL' | 'elbowL' | 'handL' | 
   | 'hipR' | 'kneeR' | 'footR';
 type Box = [x: number, y: number, z: number, width: number, height: number, depth: number, colour: string];
 
-const geometry = new BoxGeometry(1, 1, 1);
+const geometry = rounded(1, 1, 1, .276);
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
@@ -358,11 +359,11 @@ export function createRehearsalRig(who: Role): Rig {
   const parts: { joint: JointName; box: Box }[] = [
     { joint: 'spine', box: [0, 0.9, 0, 1.3, 1.8, 0.7, role.top] },
     { joint: 'neck', box: [0, 0.425, 0, 0.8, 0.85, 0.75, skin] },
-    { joint: 'neck', box: [-0.15, 0.515, 0.384, 0.055, 0.07, 0.03, '#3e3831'] },
-    { joint: 'neck', box: [0.15, 0.515, 0.384, 0.055, 0.07, 0.03, '#3e3831'] },
+    { joint: 'neck', box: [-0.15, 0.515, 0.384, 0.072, 0.096, 0.04, '#3e3831'] },
+    { joint: 'neck', box: [0.15, 0.515, 0.384, 0.072, 0.096, 0.04, '#3e3831'] },
     role.cap
-      ? { joint: 'neck', box: [0, 0.905, 0.14, 0.94, 0.18, 1, '#3e4445'] }
-      : { joint: 'neck', box: [0.42, -0.02, -0.05, 0.2, 1.5, 0.3, hair] },
+      ? { joint: 'neck', box: [0, 0.814, 0.137, 0.94, 0.123, 1, '#3e4445'] }
+      : { joint: 'neck', box: [0, .328, -.229, .798, .988, .337, hair] },
     // The body's own left is its +x: facing along the course, the right arm is the one nearer the camera.
     { joint: 'shoulderL', box: [0, -UPPER / 2, 0, 0.27, UPPER, 0.38, role.top] },
     { joint: 'elbowL', box: [0, -FORE / 2 + 0.04, 0, 0.25, FORE, 0.36, role.top] },
@@ -376,6 +377,23 @@ export function createRehearsalRig(who: Role): Rig {
     { joint: 'hipR', box: [0, -THIGH / 2, 0, 0.48, THIGH, 0.58, trousers] },
     { joint: 'kneeR', box: [0, -SHIN / 2 + 0.1, 0, 0.44, SHIN - 0.2, 0.52, trousers] },
     { joint: 'footR', box: [0, 0, 0.12, 0.58, 0.26, 0.95, shoe] },
+    // Wooden noses, ears and a cap crown or fringe, all in the same instanced draw.
+    { joint: 'neck', box: [0,.406,.38,.108,.096,.095,'#dda17a'] },
+    { joint: 'neck', box: [-.39,.395,.01,.124,.17,.128,'#e7ab87'] },
+    { joint: 'neck', box: [.39,.395,.01,.124,.17,.128,'#e7ab87'] },
+    { joint: 'neck', box: [0,.78,-.017,.88,.393,.846,role.cap ? '#38434c' : hair] },
+    { joint: 'neck', box: [-.245,.672,.251,.31,.169,.196,hair] },
+    { joint: 'spine', box: [0,1.726,0,.933,.244,.72,'#e8c99b'] },
+    { joint: 'spine', box: [0,1.409,.35,.078,.078,.047,'#dfba78'] },
+    { joint: 'spine', box: [0,1.135,.35,.078,.078,.047,'#dfba78'] },
+    // Fill the rounded joints inside the space reserved for the old rectangular limbs.
+    { joint: 'root', box: [0,.03,0,1.19,.343,.584,trousers] },
+    { joint: 'spine', box: [-.656,1.485,0,.359,.342,.374,role.top] },
+    { joint: 'spine', box: [.656,1.485,0,.359,.342,.374,role.top] },
+    { joint: 'kneeL', box: [0,0,0,.42,.285,.499,trousers] },
+    { joint: 'kneeR', box: [0,0,0,.42,.285,.499,trousers] },
+    { joint: 'elbowL', box: [0,0,0,.245,.22,.306,role.top] },
+    { joint: 'elbowR', box: [0,0,0,.245,.22,.306,role.top] },
     // The mouth, last so that the others keep their places: no size while it is shut (`face`).
     { joint: 'neck', box: [0, 0.28, 0.384, 0.24, 0.12, 0.03, '#4a2b27'] },
   ];
@@ -439,7 +457,7 @@ export function createRehearsalRig(who: Role): Rig {
       hand: side === 0 ? 'handL' as const : 'handR' as const };
   });
   // The fifth part is the soft one: the hair hangs from its top, and a cap's brim lifts about the cap's back edge.
-  const sway = createSway(), bend = new Quaternion(), hinge = role.cap ? new Vector3(0, 0.815, -0.36) : new Vector3(0.42, 0.73, -0.05);
+  const sway = createSway(), bend = new Quaternion(), hinge = role.cap ? new Vector3(0, 0.815, -0.36) : new Vector3(0, .73, -.229);
   const pivot = new Matrix4(), turned = new Euler();
   function writePart(i: number): void {
     const { joint, box: [x, y, z, w, h, d] } = parts[i]!;
@@ -555,10 +573,12 @@ export function createRehearsalRig(who: Role): Rig {
         return from + (to - from) * k;
       };
       const coatAt: [number, number][] = [[0, (COAT_ORDER.back[0] + COAT_ORDER.back[1]) / 2], [5, sleeve(0, 1)], [6, sleeve(0, 0.4)], [8, sleeve(1, 1)], [9, sleeve(1, 0.4)]];
+      coatAt.push([26, sleeve(1, 1)], [27, sleeve(0, 1)], [30, sleeve(0, .6)], [31, sleeve(1, .6)]);
       for (const [i, share] of coatAt) set(i, gear && (!on || on.coat >= share) ? gear.coat : role.top);
       for (const [side, shin, foot] of [[0, 12, 13], [1, 15, 16]] as const) {
         // No boots (Elof's own shoes), or a boot as far as it is on: its foot first, then its shin.
         const off = gear?.bootOff === side, boot = gear?.boots ? (on ? on.boots[side] : 1) : 0;
+        set(28 + side, gear?.boots && !off && boot >= .7 ? gear.boots : trousers);
         set(shin, gear?.boots && !off && boot >= 0.7 ? gear.boots : trousers);
         set(foot, gear ? (off ? SOCK : gear.boots && boot >= 0.3 ? gear.boots : shoe) : shoe);
       }
@@ -568,6 +588,7 @@ export function createRehearsalRig(who: Role): Rig {
       // The rehearsal figure's cap is the box over its head: bare, it is the colour of hair.
       if (!role.cap) return;
       mesh.setColorAt(4, colour.set(bare ? hair : '#3e4445'));
+      mesh.setColorAt(20, colour.set(bare ? hair : '#38434c'));
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
     face(open, round, lids) {

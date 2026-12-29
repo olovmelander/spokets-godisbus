@@ -50,7 +50,7 @@ const SHADE = /* glsl */ `
     // A turn for each pixel, so that a dozen points cover the half-sphere between them.
     float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     float shut = 0.0;
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 16; i++) {
       if (float(i) >= taps) break;
       float k = (float(i) + 0.5) / taps;
       float a = float(i) * 2.39996323 + turn;
@@ -129,7 +129,7 @@ export function createContactShade() {
     /** The shade, softened: in red how open each point is. Null where it is off. */
     get texture(): Texture | null { return soft?.texture ?? null; },
     /** `full`: High's eight points; Mid's six. */
-    setSize(width: number, height: number, enabled: boolean, full = true) {
+    setSize(width: number, height: number, enabled: boolean, full = true, ultra = false) {
       if (!enabled) {
         raw?.dispose(); soft?.dispose();
         raw = null; soft = null;
@@ -144,7 +144,7 @@ export function createContactShade() {
       raw.setSize(w, h);
       soft.setSize(w, h);
       (shade.material.uniforms.texel!.value as Vector2).set(1 / width, 1 / height);
-      shade.material.uniforms.taps!.value = full ? 8 : 6;
+      shade.material.uniforms.taps!.value = ultra ? 16 : full ? 8 : 6;
       (soften.material.uniforms.texel!.value as Vector2).set(1 / w, 1 / h);
     },
     render(renderer: WebGLRenderer, depth: Texture, camera: PerspectiveCamera) {

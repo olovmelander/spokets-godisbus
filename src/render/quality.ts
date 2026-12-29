@@ -1,28 +1,26 @@
-/**
- * Quality tiers (plan §6.5). The game is tuned for High on the family's devices; Low and Mid keep it playable
- * elsewhere.
- *  - Low renders straight to the canvas, with tone mapping in the materials and no post-processing.
- *  - Mid and High render to HDR buffers and run one grading pass, with glow on High.
- * Mid and High have the lens's depth of field (./depth-blur.ts), Mid with half of High's gathering.
- */
-export type Tier = 'low' | 'mid' | 'high';
+/** Saved names are stable. Auto still measures Low through High. Ultra is opt-in. */
+export const TIERS = ['low', 'phone', 'mid', 'high', 'ultra'] as const;
+export type Tier = (typeof TIERS)[number];
 
-export const TIERS: readonly Tier[] = ['low', 'mid', 'high'];
+/** Phone keeps HDR colour and the dressed scene, without auxiliary camera or lens passes. */
+export const hasLens = (tier: Tier) => tier !== 'low' && tier !== 'phone';
+export const hasSunShadows = (tier: Tier) => tier === 'high' || tier === 'ultra';
 
-/** How many pixels a frame may have, per tier. */
-// High was 2.6 MP until 6 November 2026, when Olov asked to widen the graphics budget "rejält" for the Unravel
-// look: 3.5 MP draws an iPad's screen nearly at its own sharpness.
-export const PIXEL_CAP: Readonly<Record<Tier, number>> = { low: 1.0e6, mid: 1.6e6, high: 3.5e6 };
+export const PIXEL_CAP: Readonly<Record<Tier, number>> = {
+  low: 1e6, phone: 1.2e6, mid: 1.6e6, high: 3.5e6, ultra: 3840 * 2160,
+};
 
-/** The canvas's pixel ratio: never above the screen's own or 2, and never more pixels than the tier allows. */
+/** Ultra supersamples standard-density screens and allows native 3x on small displays. */
 export function pixelRatioFor(tier: Tier, cssWidth: number, cssHeight: number, devicePixelRatio: number, reduction = 0): number {
-  const max = Math.min(devicePixelRatio > 0 && Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1, 2,
-    Math.sqrt(PIXEL_CAP[tier] / (Math.max(1, cssWidth) * Math.max(1, cssHeight))));
+  const dpr = devicePixelRatio > 0 && Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1;
+  const density = tier === 'ultra' ? Math.min(3, Math.max(1.35, dpr)) : Math.min(dpr, tier === 'phone' ? 1.8 : 2);
+  const max = Math.min(density, Math.sqrt(PIXEL_CAP[tier] / (Math.max(1, cssWidth) * Math.max(1, cssHeight))));
   return max - Math.min(maxResolutionSteps(max), Math.max(0, Math.floor(reduction))) * RESOLUTION_STEP;
 }
 
-/** What the page asked for with ?tier=low, mid or high. null means Auto. */
+/** Medium accepts both the full name and the original saved value. */
 export function tierFromQuery(value: string | null): Tier | null {
+  if (value === 'medium') return 'mid';
   return TIERS.includes(value as Tier) ? (value as Tier) : null;
 }
 

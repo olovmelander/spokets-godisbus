@@ -1,3 +1,5 @@
+import type { ChapterData } from '../sim/types';
+import { incidentLight, performer } from './incident';
 import { MeshLambertMaterial, MeshStandardMaterial, NormalBlending, type DirectionalLight, type Material, type Mesh, type Object3D } from 'three';
 
 /**
@@ -5,7 +7,8 @@ import { MeshLambertMaterial, MeshStandardMaterial, NormalBlending, type Directi
  * normal and position: they already include instancing, skinning, wind and the actual story camera.
  * This adds only reflected pigment, never a white outline on black eyes or a light through water.
  */
-export function createRimLight(sun: DirectionalLight) {
+export function createRimLight(sun: DirectionalLight, chapter?: ChapterData) {
+  const incident = incidentLight(chapter);
   const strength = 0.32 * Math.min(1, Math.max(0, sun.intensity) / 2.4);
   const uniforms = {
     placeRimStrength: { value: strength },
@@ -19,6 +22,7 @@ export function createRimLight(sun: DirectionalLight) {
     setStrength(daylight: number) {
       uniforms.placeRimStrength.value = strength * Math.min(1, Math.max(0, daylight));
     },
+    setDetail(on: boolean) { incident.enabled.value = on ? 1 : 0; },
     apply(root: Object3D) {
       root.traverse((object) => {
         const material = (object as Mesh).material;
@@ -27,9 +31,10 @@ export function createRimLight(sun: DirectionalLight) {
             || one.transparent || one.opacity < 1 || !one.colorWrite || one.blending !== NormalBlending
             || ('transmission' in one && Number(one.transmission) > 0)) continue;
           patched.add(one);
+          const actor = performer(object);
           const before = one.onBeforeCompile;
           const key = one.customProgramCacheKey.bind(one);
-          one.customProgramCacheKey = () => `${key()}:place-rim-v1`;
+          one.customProgramCacheKey = () => `${key()}:place-rim-v1:${incident.key}`;
           one.onBeforeCompile = (shader, renderer) => {
             before.call(one, shader, renderer);
             Object.assign(shader.uniforms, uniforms);
@@ -42,6 +47,7 @@ export function createRimLight(sun: DirectionalLight) {
               outgoingLight += clamp(diffuseColor.rgb, 0.0, 1.0) * placeRimColour * placeRimStrength
                 * placeRimEdge * placeRimEdge * placeRimEdge * placeRimFacing;
               #include <opaque_fragment>`);
+            incident.apply(shader, actor);
           };
           one.needsUpdate = true;
         }

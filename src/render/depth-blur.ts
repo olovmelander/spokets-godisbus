@@ -91,7 +91,7 @@ const GATHER = /* glsl */ `
     vec3 sum = centre.rgb * bright(centre.rgb);
     float total = bright(centre.rgb);
     if (size > 0.5) {
-      for (int i = 0; i < 16; i++) {
+      for (int i = 0; i < 32; i++) {
         if (float(i) >= taps.x) break;
         float r = size * sqrt((float(i) + 0.5) / taps.x);
         float a = float(i) * GOLDEN;
@@ -107,7 +107,7 @@ const GATHER = /* glsl */ `
     vec3 own = sum / total;
     vec3 near = vec3(0.0);
     float nearTotal = 0.0, widest = 0.0;
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 20; i++) {
       if (float(i) >= taps.y) break;
       float r = nearMost * sqrt((float(i) + 0.5) / taps.y);
       float a = float(i) * GOLDEN + 0.6;
@@ -149,7 +149,7 @@ export function createDepthBlur() {
   return {
     get texture() { return target?.texture ?? null; },
     /** `full`: High's count of points to gather from; Mid's is half. */
-    setSize(width: number, height: number, enabled: boolean, full = true) {
+    setSize(width: number, height: number, enabled: boolean, full = true, ultra = false) {
       if (!enabled) {
         target?.dispose(); coc?.dispose();
         target = null; coc = null;
@@ -157,7 +157,7 @@ export function createDepthBlur() {
       }
       // Half resolution, and on a big screen a little less: the blur is soft anyway, where it is sharp is judged at
       // full resolution, and the High tier's targets must stay within 110 MB (src/render/gpu-memory.ts).
-      const share = Math.min(0.5, Math.sqrt(MOST_PIXELS / Math.max(1, width * height)));
+      const share = Math.min(0.5, Math.sqrt((ultra ? 1.44e6 : MOST_PIXELS) / Math.max(1, width * height)));
       const w = Math.max(1, Math.ceil(width * share));
       const h = Math.max(1, Math.ceil(height * share));
       target ??= half();
@@ -172,7 +172,7 @@ export function createDepthBlur() {
       prepare.material.uniforms.height!.value = h;
       (gather.material.uniforms.texel!.value as Vector2).set(1 / w, 1 / h);
       gather.material.uniforms.nearMost!.value = Math.max(1, DOF_NEAR * h);
-      (gather.material.uniforms.taps!.value as Vector2).set(full ? 16 : 10, full ? 12 : 6);
+      (gather.material.uniforms.taps!.value as Vector2).set(ultra ? 32 : full ? 16 : 10, ultra ? 20 : full ? 12 : 6);
     },
     /** `deep`: how far behind the play plane is sharp, in EL (DOF_DEEP in play). */
     /** `shade`: the shade where things meet and how strong it is (./contact-shade.ts), if there is one. */

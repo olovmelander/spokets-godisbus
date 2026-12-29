@@ -1,3 +1,4 @@
+import { understory } from './flora/understory';
 import { BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Vector3, type Mesh } from 'three';
 import { PACK, type ExtraContext, type ExtraFrame, type ViewExtra } from '../extensions';
 import { KIT } from '../dressing/kit';
@@ -18,7 +19,7 @@ import { whirl } from './flora/whirl';
  */
 
 /** How much of what is counted down each tier keeps (plan §6.5). */
-export const SHARE = { low: 0.3, mid: 0.6, high: 1 } as const;
+export const SHARE = { low: 0.3, phone: 0.45, mid: 0.6, high: 1, ultra: 1 } as const;
 
 /** One leaf material: the atlas, its cards' colours, and the sun through it. Each sways in its own way, by the one wind. */
 function leafMaterial(blade: number, near: number): MeshStandardMaterial {
@@ -53,6 +54,7 @@ export function flora(context: ExtraContext): ViewExtra | null {
 
   // The trees: the boughs of the trunks that are there on every tier, the rest only on Mid and High.
   const trees = plant(chapter, dressing);
+  const setUnderstory = understory(chapter, group);
   const counts: { mesh: InstancedMesh; all: number }[] = [];
   for (const kind of Object.keys(trees) as TreeKind[]) {
     const list = trees[kind];
@@ -113,6 +115,7 @@ export function flora(context: ExtraContext): ViewExtra | null {
       since += dt;
       if (frame.tier !== tier || since > 2) {
         since = 0;
+        if (frame.tier !== tier) setUnderstory?.(frame.tier);
         if (frame.tier !== tier) for (const { mesh, all } of counts) counted(mesh, all, frame.tier);
         tier = frame.tier;
         const share = SHARE[tier];

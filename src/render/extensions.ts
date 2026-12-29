@@ -1,3 +1,4 @@
+import type { Tier } from './quality';
 import type { Camera, Color, DirectionalLight, Group, HemisphereLight, Object3D, Scene } from 'three';
 import type { ChapterData, Mode, Mover, RideLook, Spot } from '../sim/types';
 import type { SceneFrame } from '../sim/scene';
@@ -37,7 +38,7 @@ export interface ExtraFrame {
   /** Less motion: rain and flashes hold still. */
   still: boolean;
   /** The quality tier: Low gets less. */
-  tier: 'low' | 'mid' | 'high';
+  tier: Tier;
   /** He is on a ride now. */
   riding: boolean;
   /** An authored reveal is waiting for its own dialogue; its story flyby waits while the rest of the world stays alive. */
@@ -66,7 +67,7 @@ export interface ExtraFrame {
 export interface ViewExtra {
   update(frame: ExtraFrame): void;
   /** Patches the scene's materials once, at warm-up, as the rim light does: one program key each, nothing in play. */
-  patch?(root: Object3D): void;
+  patch?(root: Object3D, tier?: Tier): void;
 }
 
 export const PACK = {

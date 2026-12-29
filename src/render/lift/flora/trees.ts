@@ -90,12 +90,12 @@ function birchBoughs(): BufferGeometry {
 /** Sprays of a spruce's boughs, in tiers up its stem from `from`, as long as `reach` says at a height. */
 function sprays(cards: Cards, next: () => number, from: number, to: number, every: number, reach: (y: number) => number, round: number, out = 0.5): void {
   for (let y = from; y < to; y += every * (0.8 + next() * 0.4)) {
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 4; k++) {
       const side = k === 0 ? -1 : k === 1 ? 1 : next() < 0.5 ? -1 : 1;
       const long = reach(y) * (0.75 + next() * 0.35) * (k === 2 ? 0.7 : 1);
-      const angle = (side > 0 ? 0 : Math.PI) - side * (0.25 + next() * 0.3);
-      const foot = [side * out, y + 0.3, (next() - 0.5) * round * (k === 2 ? 2.4 : 1.2)] as const;
-      cards.card(foot, angle, long, long * 0.55 + 0.4, 'spray', SPRUCE[Math.floor(next() * 4)]!, (next() - 0.5) * (k === 2 ? 1.8 : 0.8), side * 0.35);
+      const angle = (side > 0 ? 0 : Math.PI) - side * (k === 3 ? -.15 + next() * .35 : .12 + next() * .57);
+      const foot = [side * out, y + .14 + next() * .3, (next() - 0.5) * round * (k === 2 ? 2.4 : 1.2)] as const;
+      cards.card(foot, angle, long, long * (0.52 + next() * .28) + 0.24, 'spray', SPRUCE[Math.floor(next() * 4)]!, (next() - 0.5) * (k === 2 ? 1.8 : 0.8), side * 0.35);
     }
   }
 }

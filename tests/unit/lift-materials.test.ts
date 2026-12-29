@@ -92,7 +92,7 @@ describe('the visual upgrade: wood, moss and the wet', () => {
     }
   });
 
-  it('decides by the tier of its first frame, once: only a picture that starts on High is patched', () => {
+  it('uses the first frame when a view gives no explicit warm-up tier', () => {
     for (const tier of ['low', 'mid', 'high'] as const) {
       const ctx = context(STORY.find((c) => c.id === 'granskog')!);
       const surfaces = createSurfaces(ctx);
@@ -112,7 +112,7 @@ describe('the visual upgrade: wood, moss and the wet', () => {
     }
   });
 
-  it('goes by the tier the picture started on: changing graphics lays no patch, on the way to Low or to High', () => {
+  it('adds material variants on an explicit warm-up, never during play', () => {
     const patchedIn = (scene: Scene) => {
       let patched = 0;
       scene.traverse((object) => {
@@ -125,12 +125,19 @@ describe('the visual upgrade: wood, moss and the wet', () => {
     const surfaces = createSurfaces(ctx);
     surfaces.update(frame({ tier: 'low' }));
     surfaces.apply(ctx.scene);
-    // A change in the menu warms up before any frame has told the surfaces the new tier, and again after one has.
+    // Updating or visiting the scene alone must never recompile during play.
     surfaces.update(frame({ tier: 'high' }));
     surfaces.apply(ctx.scene);
     surfaces.update(frame({ tier: 'low' }));
     surfaces.apply(ctx.scene);
     expect(patchedIn(ctx.scene)).toBe(0);
+    surfaces.apply(ctx.scene, 'phone');
+    expect(patchedIn(ctx.scene)).toBe(0);
+    surfaces.apply(ctx.scene, 'ultra');
+    const installed = patchedIn(ctx.scene);
+    expect(installed).toBeGreaterThan(0);
+    surfaces.apply(ctx.scene, 'low'); surfaces.apply(ctx.scene, 'high');
+    expect(patchedIn(ctx.scene)).toBe(installed);
 
     const high = context(STORY.find((c) => c.id === 'granskog')!);
     const started = createSurfaces(high);
@@ -177,7 +184,7 @@ describe('the visual upgrade: wood, moss and the wet', () => {
       }
     });
 
-    it('goes by the tier the picture started on: a picture that starts on Low stays as it was, whatever the menu does', () => {
+    it('installs the puddle patch in warm-up after starting Low and disables it on return', () => {
       const ctx = context(billsta());
       const puddles = createPuddles(ctx)!;
       puddles.update(frame({ tier: 'low' }));
@@ -185,6 +192,14 @@ describe('the visual upgrade: wood, moss and the wet', () => {
       puddles.update(frame({ tier: 'high' }));
       puddles.patch!(ctx.scene);
       expect(wet(ctx.scene)).toEqual([]);
+      puddles.patch!(ctx.scene, 'ultra');
+      const first = wet(ctx.scene)[0]!;
+      const shader = compile(first);
+      expect(shader.uniforms.wetOn!.value).toBe(1);
+      puddles.patch!(ctx.scene, 'low');
+      expect(shader.uniforms.wetOn!.value).toBe(0);
+      puddles.patch!(ctx.scene, 'phone');
+      expect(shader.uniforms.wetOn!.value).toBe(1);
     });
 
     it('knows the lit windows of a street and of a building, and only of a building that is lit', () => {

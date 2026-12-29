@@ -1,6 +1,7 @@
 import {
   Color, MeshStandardMaterial, NormalBlending, Vector3, Vector4, type Material, type Mesh, type Object3D,
 } from 'three';
+import { hasSunShadows } from '../../quality';
 import type { ChapterData, PlaceId } from '../../../sim/types';
 import type { ExtraContext, ExtraFrame } from '../../extensions';
 import { KIT } from '../../dressing/kit';
@@ -290,19 +291,17 @@ export function createSurfaces(context: ExtraContext) {
   const patched = new WeakSet<Material>();
   const near = all.map((pool) => ({ pool, d: 0 }));
   let time = 0;
-  /**
-   * The tier of the picture's first frame, kept: only a picture that starts on High is patched, and a change of
-   * tier in play never lays or lifts it (gate 6). The menu's warm-up runs before any frame has told this the new
-   * tier, so following the tier laid the patch on the way back to Low and compiled it there. In software rendering a
-   * patched material pays its whole cost even where a branch skips it, and Low and Mid are for phones whose GPUs are
-   * short of fragment time (docs/visual-upgrade.md, "As built"). Unknown until the first frame (as in the unit
-   * tests): patched.
-   */
-  let startedOn: ExtraFrame['tier'] | null = null;
+  // Only an explicit renderer warm-up can opt into a more expensive shader. A normal
+  // simulation frame may change uniform values, never the material program.
+  let preparedTier: ExtraFrame['tier'] | null = null;
   return {
     /** Patches the moss and the carved wood in `root`. Again at each warm-up: only new ones are touched. */
-    apply(root: Object3D) {
-      if (startedOn !== null && startedOn !== 'high') return;
+    apply(root: Object3D, warmTier?: ExtraFrame['tier']) {
+      if (warmTier) {
+        preparedTier = warmTier;
+        shared.liftPlace.value.x = hasSunShadows(warmTier) ? 2 : 0;
+      }
+      if (preparedTier !== null && !hasSunShadows(preparedTier)) return;
       root.traverse((object) => {
         const mesh = object as Mesh;
         if (!mesh.isMesh) return;
@@ -314,12 +313,12 @@ export function createSurfaces(context: ExtraContext) {
       });
     },
     update(frame: ExtraFrame) {
-      startedOn ??= frame.tier;
+      preparedTier ??= frame.tier;
       if (!frame.still) time += frame.dt;
       shared.liftTime.value = time;
       // The sun in a wet point is its own light, paled: never gold.
       shared.liftSun.value.set(sun.color.r, sun.color.g, sun.color.b).lerp(PALE, PALED).multiplyScalar(sun.intensity);
-      shared.liftPlace.value.set(frame.tier === 'low' ? 0 : frame.tier === 'mid' ? 1 : 2, 1 - (frame.darkness ?? 0), shared.liftPlace.value.z, 0);
+      shared.liftPlace.value.set(hasSunShadows(frame.tier) ? 2 : frame.tier === 'mid' ? 1 : 0, 1 - (frame.darkness ?? 0), shared.liftPlace.value.z, 0);
       // The eight pools nearest him, when a chapter has more.
       for (const one of near) one.d = Math.max(one.pool.from - frame.x, frame.x - one.pool.to, 0);
       if (near.length > 8) near.sort((a, b) => a.d - b.d);

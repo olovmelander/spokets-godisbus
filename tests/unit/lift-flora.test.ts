@@ -92,11 +92,23 @@ describe('the flora', () => {
     }
   });
 
-  it('puts nothing new in front of his path: all of it stands behind the play plane', () => {
+  it('keeps tall growth behind the path and low ground cover beyond its lip', () => {
     for (const chapter of chapters) {
       for (const mesh of meshes(built.get(chapter.id)?.group)) {
         if (mesh.name === 'flora-whirl') continue;
-        for (const p of positions(mesh, mesh.instanceMatrix.count)) expect(p.z, `${chapter.id} ${mesh.name}`).toBeLessThan(-0.8);
+        const cover = mesh.name.startsWith('understory-');
+        const size = new Vector3();
+        for (let i = 0; i < mesh.instanceMatrix.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          const z = at.setFromMatrixPosition(matrix).z;
+          if (!cover || z < 0) expect(z, `${chapter.id} ${mesh.name}`).toBeLessThan(-0.8);
+          else {
+            expect(mesh.name).not.toBe('understory-bracken');
+            expect(z).toBeGreaterThan(1.09);
+            // Even the tips of the largest ribbon stay clear of the walking lane.
+            expect(z - size.setFromMatrixScale(matrix).x * 1.3).toBeGreaterThan(.45);
+          }
+        }
       }
       // The dressing's tall grass, too.
       built.get(chapter.id)!.dressing?.traverse((object) => {
@@ -158,14 +170,20 @@ describe('the flora', () => {
     expect(seen.size).toBeGreaterThan(50);
   });
 
-  it('makes every leaf one program, and the mushrooms one more', () => {
+  it('shares one program for the leaf atlas and one for the solid blades', () => {
+    const solid = new Set<string>();
     const keys = new Set<string>();
     for (const chapter of chapters) {
       for (const mesh of meshes(built.get(chapter.id)?.group)) {
         const material = mesh.material as Material;
+        if (mesh.name.startsWith('understory-')) {
+          solid.add(material.customProgramCacheKey());
+          continue;
+        }
         if (mesh.name !== 'flora-mushrooms' && mesh.name !== 'flora-moss') keys.add(`${material.type}:${material.customProgramCacheKey()}:${material.side}:${(material as { alphaTest: number }).alphaTest > 0}`);
       }
     }
+    expect([...solid]).toEqual(['understory-v1']);
     expect([...keys]).toHaveLength(1);
     expect([...keys][0]).toContain('wind-v1');
     expect([...keys][0]).toContain('leaf-v1');

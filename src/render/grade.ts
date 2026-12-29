@@ -197,11 +197,18 @@ const FRAGMENT = /* glsl */ `
       scene = mix(scene, soft.rgb, max(smoothstep(0.75, 2.5, size), smoothstep(0.0, 0.1, soft.a)));
       // What stands between him and the lens lies in its own shade, as Unravel's foreground does: darker and a
       // little cooler the nearer it is, so the picture is framed and the eye goes to the play.
-      float nearer = smoothstep(0.95, 0.62, dofDistance(d, depthCamera) / depthCamera.z) * foreShade;
+      float nearer = (1.0 - smoothstep(0.62, 0.95, dofDistance(d, depthCamera) / depthCamera.z)) * foreShade;
       scene *= mix(vec3(1.0), vec3(0.48, 0.53, 0.6), nearer);
     }
-    // High's threshold light is gathered once at half resolution; keep it HDR until output.
-    if (glow > 0.0) scene += texture2D(tBloom, vUv).rgb * glow;
+    // Blend a tight halo with the light scattered over a wider area. The pyramid is generated
+    // from thresholded HDR, so a dark silhouette cannot scatter into the sky.
+    if (glow > 0.0) {
+      float radius = clamp(log2(1.0 / (sceneTexel.y * 620.0)), -.3, 1.65);
+      vec3 aura = .36 * textureLod(tBloom, vUv, .75 + radius).rgb;
+      aura += .38 * textureLod(tBloom, vUv, 2.02 + radius).rgb;
+      aura += .26 * textureLod(tBloom, vUv, 3.64 + radius).rgb;
+      scene += aura * glow;
+    }
     // The air (./light-shafts.ts): a haze that takes what is far, thicker low down, and the shafts of light.
     if (airOn > 0.5) {
       float d = texture2D(tDepth, vUv).r;
@@ -210,7 +217,13 @@ const FRAGMENT = /* glsl */ `
       float low = exp(-max(airEye.x + up * airEye.y * dist - airEye.z, 0.0) / airEye.w);
       float open = step(0.99999, d);
       scene = mix(scene, airHaze, mix(smoothstep(airShape.x, airShape.y, dist) * airShape.z * (0.45 + 0.55 * low), airShape.w * (1.0 - smoothstep(-0.25, 0.5, up)), open));
-      scene += texture2D(tShafts, vUv).r * airLight * (1.0 - 0.9 * open);
+      // Sky light has travelled through more air behind the actors than in
+      // front. Keep the silhouettes clear even in a bright gap in the crowns.
+      float backlit = smoothstep(-1.5, 6.5, dist - depthCamera.z);
+      float shaft = texture2D(tShafts, vUv).r;
+      scene += shaft * airLight * mix(.46, 1.14, backlit) * (1.0 - .83 * open);
+      float mist = (1.0 - open) * low * backlit * min(.105, airShape.z * .37);
+      scene = mix(scene, airHaze, mist);
     }
     float light = dot(scene * exposure * tint, vec3(0.2126, 0.7152, 0.0722));
     // Scale exceptionally bright HDR values into the LUT, then extrapolate the affine grade about its
@@ -228,7 +241,10 @@ const FRAGMENT = /* glsl */ `
       // A little more depth to the colours and the dark, as a film's: contrast about middle grey, and saturation.
       colour = 0.18 * pow(max(colour, 0.0) / 0.18, vec3(1.0 + 0.1 * cinema));
       float grey = dot(colour, vec3(0.2126, 0.7152, 0.0722));
-      colour = max(mix(vec3(grey), colour, 1.0 + 0.12 * cinema), 0.0);
+      colour = max(mix(vec3(grey), colour, 1.0 + 0.045 * cinema), 0.0);
+      // A cool toe keeps texture below middle grey, especially under the
+      // canopy and beside the night water. Roll it away before skin tones.
+      colour += cinema * vec3(.004, .009, .015) * shadow * (1.0 - smoothstep(.04, .23, grey));
     }
     colour *= 1.0 - (vignette + 0.12 * cinema) * smoothstep(0.3, 0.95, length(vUv - 0.5) * 1.35);
     colour += (hash(vUv * 937.0 + seed) - 0.5) * grain * (0.2 + light);

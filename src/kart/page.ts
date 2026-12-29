@@ -1,6 +1,6 @@
 /** godisracet.html: Godisracet on a page of its own, for playing it straight away without walking to the
  * television. It is the same game, with the current player's sound and motion settings and race records.
- * "Tillbaka till huset" goes to the adventure. ?tier=low|mid|high chooses the graphics for one visit.
+ * "Tillbaka till huset" goes to the adventure. ?tier=low|phone|medium|high|ultra chooses the graphics for one visit.
  */
 import { sv } from '../content/sv';
 import { tierFromQuery, type Tier } from '../render/quality';

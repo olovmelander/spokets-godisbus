@@ -199,8 +199,10 @@ export function shellHtml(helper: 'ghost' | 'jay' = 'jay'): string {
              <div class="levels graphics" role="radiogroup" aria-labelledby="graphicsTitle" aria-describedby="graphicsHint">
                <button class="level" id="graphicsAuto" type="button" role="radio">${p.graphicsAuto}</button>
                <button class="level" id="graphicsLow" type="button" role="radio">${p.graphicsLow}</button>
+               <button class="level" id="graphicsPhone" type="button" role="radio">${p.graphicsPhone}</button>
                <button class="level" id="graphicsMid" type="button" role="radio">${p.graphicsMid}</button>
                <button class="level" id="graphicsHigh" type="button" role="radio">${p.graphicsHigh}</button>
+               <button class="level" id="graphicsUltra" type="button" role="radio">${p.graphicsUltra}</button>
              </div>
              <p class="setting-hint" id="graphicsHint">${p.graphicsHint}</p>
              <p class="setting-hint" id="graphicsFallback" role="status" hidden>${p.graphicsFallback}</p>

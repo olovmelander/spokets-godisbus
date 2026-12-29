@@ -1,3 +1,4 @@
+import { RELIEF, reliefMap } from './relief';
 import { Float32BufferAttribute, type BufferGeometry, type MeshStandardMaterial } from 'three';
 import { CLOSE_DETAIL } from './ground-detail';
 
@@ -43,11 +44,12 @@ export function barkDetail(material: MeshStandardMaterial): void {
   patched.add(material);
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}:bark-detail-v7`;
+  material.customProgramCacheKey = () => `${key()}:bark-detail-v8`;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     // Drawn on Mid and High only, as the ground's detail is (./ground-detail.ts).
     shader.uniforms.closeDetail = CLOSE_DETAIL;
+    shader.uniforms.reliefTile = { value: reliefMap() };
     shader.vertexShader = 'attribute float barky;\nvarying float vBarky;\nvarying vec3 vBarkAt;\nvarying vec3 vBarkOwn;\n' + shader.vertexShader.replace('#include <project_vertex>', /* glsl */ `
       vBarky = barky;
       vBarkOwn = transformed;
@@ -57,7 +59,7 @@ export function barkDetail(material: MeshStandardMaterial): void {
       #endif
       vBarkAt = (modelMatrix * barkWorld).xyz;
       #include <project_vertex>`);
-    shader.fragmentShader = /* glsl */ `uniform float closeDetail;
+    shader.fragmentShader = RELIEF + /* glsl */ `uniform float closeDetail;
       varying float vBarky;
       varying vec3 vBarkAt;
       varying vec3 vBarkOwn;
@@ -145,7 +147,16 @@ export function barkDetail(material: MeshStandardMaterial): void {
         float lichenAt = barkNoise(bark * vec2(9.0, 5.0) + 17.0) * 0.7 + barkNoise(bark * 31.0) * 0.3;
         float lichen = smoothstep(0.7, 0.8, lichenAt) * barkNear;
         barkColour = mix(barkColour, vec3(0.36, 0.42, 0.28) * (0.75 + 0.5 * barkNoise(bark * 60.0)), 0.4 * lichen);
-        diffuseColor.rgb = barkColour;
+        vec2 grainUV = bark * vec2(0.34, 0.115);
+        vec4 grain = texture2D(reliefTile, grainUV);
+        vec4 chip = texture2D(reliefTile, grainUV * 2.45 + 0.12 * grain.r);
+        float fissure = 1.0 - smoothstep(0.01, 0.20, grain.b + (chip.g - 0.5) * 0.36);
+        float flakes = smoothstep(0.04, 0.42, chip.b) * chip.a;
+        float crust = smoothstep(0.58, 0.76, 0.55 * chip.r + 0.45 * grain.r + 0.42 * (chip.g - 0.5));
+        barkColour *= 0.9 + 0.52 * grain.a + 0.45 * flakes - 0.58 * fissure;
+        diffuseColor.rgb = mix(barkColour, vec3(0.24, 0.33, 0.19) * (0.4 + chip.g), 0.6 * crust);
+        normal = reliefNormal(normal, -vViewPosition, 0.044 * grain.b + 0.024 * flakes - 0.022 * fissure);
+        roughnessFactor = 0.72 + 0.22 * chip.g;
       }`);
   };
   material.needsUpdate = true;

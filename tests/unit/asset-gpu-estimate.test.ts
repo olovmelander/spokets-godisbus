@@ -153,12 +153,21 @@ describe('build estimate load groups and tier budgets', () => {
   });
   it('counts canvas, High half-resolution effects and shadow storage separately and matches live pixel caps', () => {
     expect(PIXEL_CAPS).toEqual(PIXEL_CAP);
-    const { low, mid, high } = estimateBuild({ boot: pack(1000) }).loadGroups.common.tiers;
+    const { low, phone, mid, high, ultra } = estimateBuild({ boot: pack(1000) }).loadGroups.common.tiers;
     expect(low.renderTargetBytes).toBe(0);
-    // The light shafts' two R8 quarter-size targets, on Mid and High (src/render/light-shafts.ts).
-    const shafts = (t: { width: number; height: number }) => Math.ceil(t.width / 4) * Math.ceil(t.height / 4) * 2;
-    expect(mid.renderTargetBytes).toBe(mid.width * mid.height * 20 + shafts(mid));
-    expect(high.renderTargetBytes).toBe(high.width * high.height * 20 + Math.ceil(high.width / 2) * Math.ceil(high.height / 2) * 24 + shafts(high) + 1024 ** 2 * 8);
+    expect(phone.renderTargetBytes).toBe(phone.width * phone.height * 20);
+    const base = (t: typeof high) => t.width * t.height * 20;
+    const sized = (t: typeof high, d: number) => Math.ceil(t.width / d) * Math.ceil(t.height / d);
+    const lens = (t: typeof high, max: number) => {
+      const share = Math.min(.5, Math.sqrt(max / (t.width * t.height)));
+      return sized(t, 4) * 2 + sized(t, 2) * 2 + 16 * Math.ceil(t.width * share) * Math.ceil(t.height * share);
+    };
+    const glow = (t: typeof high) => Math.ceil(sized(t, 2) * 8 * 4 / 3);
+    expect(mid.renderTargetBytes).toBe(base(mid) + lens(mid, 360000) + sized(mid, 3) * 12);
+    expect(high.renderTargetBytes).toBe(base(high) + lens(high, 360000) + sized(high, 3) * 12
+      + sized(high, 2) * 8 + glow(high) + 1024 ** 2 * 8);
+    expect(ultra.renderTargetBytes).toBe(base(ultra) + lens(ultra, 1440000)
+      + sized(ultra, 2) * 20 + glow(ultra) + 2048 ** 2 * 8);
     expect(high.canvasBytes).toBe(high.width * high.height * 8);
     expect(high.knownBytes).toBe(1000 + high.canvasBytes + high.renderTargetBytes + high.knownProceduralTextureBytes);
     expect(high.renderTargetBytes).toBeLessThan(HIGH_TARGET_LIMIT);

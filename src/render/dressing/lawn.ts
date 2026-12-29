@@ -66,7 +66,7 @@ export function lawn(chapter: ChapterData, from: number, to: number, seed: numbe
   // Dandelions, as tall as he is and taller.
   const flowers = Math.max(1, Math.round(length * 0.3));
   const stalks = new InstancedMesh(KIT.stalk, KIT.stem, flowers);
-  const heads = new InstancedMesh(KIT.ball, KIT.petal, flowers);
+  const heads = new InstancedMesh(KIT.dandelion, KIT.petal, flowers);
   n = 0;
   for (let i = 0; i < flowers; i++) {
     const x = from + next() * length;
@@ -80,7 +80,8 @@ export function lawn(chapter: ChapterData, from: number, to: number, seed: numbe
     place.updateMatrix();
     stalks.setMatrixAt(n, place.matrix);
     place.position.set(x - Math.sin(lean) * tall, top(x, z) + Math.cos(lean) * tall, z);
-    place.scale.set(0.19, 0.13, 0.19);
+    place.rotation.x = .33 + .21 * Math.sin(x * 13.9);
+    place.scale.set(.217, .146, .217);
     place.updateMatrix();
     heads.setMatrixAt(n++, place.matrix);
   }

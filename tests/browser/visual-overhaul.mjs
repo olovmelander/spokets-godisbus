@@ -20,7 +20,7 @@ const tier = process.env.VISUAL_TIER ?? 'high';
 const framesPerViewport = Number(process.env.VISUAL_FRAMES ?? '24');
 if (!Number.isInteger(framesPerViewport) || framesPerViewport < 3 || framesPerViewport > 120) throw new Error('VISUAL_FRAMES must be an integer from 3 to 120');
 const frameDt = 2.4 / framesPerViewport;
-if (!['low', 'mid', 'high'].includes(tier)) throw new Error(`Unknown visual tier: ${tier}`);
+if (!['low', 'phone', 'mid', 'high', 'ultra'].includes(tier)) throw new Error(`Unknown visual tier: ${tier}`);
 if (sizes.some(size => size.length !== 2 || size.some(value => !Number.isInteger(value) || value < 100))) throw new Error('VISUAL_SIZES must contain WIDTHxHEIGHT pairs');
 const cases = [
   { name: 'home', chapter: 'prolog', at: [3, 0], scene: { id: 'morgon', seconds: 9.6 } },
@@ -30,6 +30,7 @@ const cases = [
   { name: 'garden-boulder-middle', chapter: 'garden', at: [103, 1.3] },
   { name: 'garden-boulder-right', chapter: 'garden', at: [104.8, 1.3] },
   { name: 'forest', chapter: 'granskog', at: [30, 0] },
+  { name: 'brook', chapter: 'granskog', at: [155.3, -8] },
   { name: 'bog', chapter: 'myren', at: [96, 0] },
   { name: 'mountain', chapter: 'berget', at: [104, 26.4] },
   { name: 'finale', chapter: 'norrsken', at: [17.8, 0], flags: ['placed:tragubbe', 'eyes'] },
@@ -115,11 +116,14 @@ try {
       if (!f.COURSES[item.chapter]) await f.loadAdventure2();
       const chapter = { ...f.COURSES[item.chapter], spawn: { x: item.at[0], y: item.at[1] } };
       const sim = new f.Sim(chapter, {}, { flags: item.flags ?? [] });
-      const view = f.createView(document.getElementById('game'), chapter, tier, true);
+      // The simulation starts airborne until its first physics tick. Review a standing
+      // pose at the authored mark without advancing any chapter flags or hazards.
+      const posed = { ...sim.curr, grounded: true };
+      const view = f.createView(document.getElementById('game'), chapter, tier, true, true);
       await view.ready;
       window.visualCapture = () => {
         view.resize();
-        for (let frame = 0; frame < framesPerViewport; frame++) view.render({ prev: sim.prev, curr: sim.curr, alpha: 1, dt: frameDt,
+        for (let frame = 0; frame < framesPerViewport; frame++) view.render({ prev: posed, curr: posed, alpha: 1, dt: frameDt,
           atGoal: false, collected: sim.collected, checkpoint: sim.checkpoint, movers: sim.movers,
           drips: sim.drips, flags: sim.flags, ghost: sim.ghost, rollers: sim.rollers, tussocks: sim.tussocks,
           gusts: sim.gusts, help: sim.help, berries: sim.berries, prologue: sim.prologue?.frame,

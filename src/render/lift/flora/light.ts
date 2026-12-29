@@ -284,10 +284,11 @@ const DRAW: ((c: Pen, next: () => number) => void)[] = [
         const long = (1 - t * 0.6) * (34 + next() * 14);
         const a = angle + side * (0.75 + next() * 0.3);
         const shade = 140 + next() * 90;
-        leaf(c, x, y, a, long, 5.5, shade);
-        for (let k = 1; k <= 3; k++) {
-          const r = long * k * 0.24;
-          for (const s2 of [-1, 1]) leaf(c, x + Math.cos(a) * r, y + Math.sin(a) * r, a + s2 * 0.7, 10 - k, 2.6, shade * (0.85 + next() * 0.2));
+        leaf(c, x, y, a, long, 3.8, shade);
+        for (let k = 1; k <= 8; k++) {
+          const r = long * k * .115;
+          for (const s2 of [-1, 1]) leaf(c, x + Math.cos(a) * r, y + Math.sin(a) * r,
+            a + s2 * (.43 + next() * .77), 12 - .65 * k, 1.15 + next(), shade * (.78 + next() * .41));
         }
       }
     }, 16);
@@ -364,7 +365,8 @@ let atlas: CanvasTexture | null = null;
 /** The flora's one picture, made once and shared by every view: soft, as everything drawn small is. */
 export function leafAtlas(): CanvasTexture {
   if (atlas) return atlas;
-  atlas = drawn(S * 4, S * 2, (c) => {
+  atlas = drawn(S * 8, S * 4, (c) => {
+    c.scale(2, 2);
     c.lineCap = 'round';
     for (const [i, draw] of DRAW.entries()) {
       c.save();

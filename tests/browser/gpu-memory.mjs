@@ -47,7 +47,7 @@ async function quality(page, tier, label) {
   console.log(`  switch ${label}: requested=${tier}, observed=${observed}, elapsed=${((performance.now() - started) / 1000).toFixed(2)}s`);
   assert.equal(observed, tier, `${label}: the real settings click selects the requested rendering tier`);
 }
-const limits = { low: 100e6, mid: 150e6, high: 260e6 };
+const limits = { low: 100e6, phone: 135e6, mid: 150e6, high: 260e6, ultra: 480e6 };
 function gate(label, data) {
   const gpu = data.gpu;
   assert.ok(gpu && gpu.glBytes > 0, `${label}: allocations observed`);
@@ -85,7 +85,7 @@ try {
     const low = await info(page);
     gate(`${course} Low tablet`, low);
     await settingsPage(page);
-    for (const tier of ['mid', 'high']) {
+    for (const tier of (course === 'prolog' ? ['phone', 'mid', 'high', 'ultra', 'high'] : ['mid', 'high'])) {
       await quality(page, tier, `${course} ${tier}`);
       await frames(page);
       gate(`${course} ${tier} tablet`, await info(page));
