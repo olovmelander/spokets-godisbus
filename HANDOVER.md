@@ -1,5 +1,23 @@
 # Handover
 
+## Mobile graphics comparison on GitHub Pages (29 December 2026)
+
+- PR #301 shipped the graphics changes at `70a563b`. The chat attachment kept all the
+  images in a single 55 MB document that Olov’s phone could not open. He asked to publish
+  [the mobile comparison](https://olovmelander.github.io/spokets-godisbus/comparison/) on Pages.
+- The viewer loads two captures at a time. The 25 pairs match the same camera marks in
+  both passes. Forest and Bog also include Low, Phone, Medium and High. All 58 WebP files
+  match the original PNG pixels. The capture reports confirm that only public figures
+  appear. The full offline copy is generated at build time and downloads on request.
+- The build packages the viewer after Vite writes the game and service worker. It checks
+  that any starting pair plus the viewer fit within 2 MiB. The game keeps its existing
+  budgets. The comparison test covers navigation, touch, zoom, presets and offline use.
+- Locally all 3,435 tests passed. TypeScript, build, size and privacy checks passed.
+  Chromium loaded all 25 scenes at five sizes from 320 × 640 to 1280 × 920. The first
+  garden load requested the page and two images. The optional download is 40.1 MB.
+- After deployment, open the Pages link on Olov’s phone. The existing device performance
+  checkpoint remains separate. No chapter, likeness, Blender, backlog or consent changes.
+
 ## Second graphics pass (29 December 2026)
 
 Olov asked to keep improving the graphics. This continues the branch

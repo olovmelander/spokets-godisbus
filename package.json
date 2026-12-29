@@ -11,7 +11,7 @@
     "assets": "node scripts/build-assets.mjs",
     "dev": "npm run assets && vite",
     "dev:lan": "npm run assets && vite --host --mode lan",
-    "build": "npm run assets && node scripts/clean-dist.mjs && vite build && node scripts/size-gate.mjs",
+    "build": "npm run assets && node scripts/clean-dist.mjs && vite build && node scripts/build-comparison.mjs && node scripts/size-gate.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

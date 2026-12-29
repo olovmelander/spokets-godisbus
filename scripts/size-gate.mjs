@@ -4,8 +4,8 @@
 // 7 November, when the water, the far animals and the garden's root hole took the last of it, at the same word; 550 KB
 // until 8 November, when the family's motion took all but a kilobyte of it, and he set it at 1000: "js-budgeten till
 // 1000kb").
-// Runs after `vite build`. Everything in dist/ is the boot pack, except a chapter pack's own JavaScript: Äventyr 2
-// (docs/aventyr-2.md) is a chunk that is fetched only when it is played, and has a gate of its own.
+// Count the game separately from deferred chapter scripts, voice recordings and the standalone
+// comparison page. scripts/build-comparison.mjs checks the cost of opening that page.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,9 +52,14 @@ let js = 0;
 const lazy = [];
 let boot = 0;
 let voices = 0;
+let comparison = 0;
 const rows = [];
 for (const path of files(DIST)) {
   const relPath = relative(DIST, path).replaceAll('\\', '/');
+  if (relPath.startsWith('comparison/')) {
+    comparison += statSync(path).size;
+    continue;
+  }
   const raw = readFileSync(path);
   const ext = extname(path).toLowerCase();
   const served = COMPRESSED.has(ext) ? gzipSync(raw, { level: 9 }).length : raw.length;
@@ -73,8 +78,12 @@ console.log(`JS, gzipped:      ${kb(js)} of ${kb(JS_GZIP_MAX)}`);
 console.log(`Boot, as served:  ${kb(boot)} of ${kb(BOOT_MAX)}`);
 for (const [name, served] of lazy) console.log(`Fetched later:    ${kb(served)} of ${kb(PACK_JS_MAX)}  ${name}`);
 if (voices > 0) console.log(`Voices (audio):   ${kb(voices)}`);
+if (comparison > 0) console.log(`Comparison (including offline copy, on disk): ${kb(comparison)}`);
 
 const broken = [];
+for (const file of ['index.html', 'godisracet.html', 'sw.js']) {
+  if (readFileSync(join(DIST, file), 'utf8').includes('comparison/')) broken.push(`${file} references the comparison in the game build`);
+}
 if (js > JS_GZIP_MAX) broken.push(`the JS is ${kb(js)} gzipped; the gate is ${kb(JS_GZIP_MAX)}`);
 if (boot > BOOT_MAX) broken.push(`the boot pack is ${kb(boot)} as served; the gate is ${kb(BOOT_MAX)}`);
 for (const [name, served] of lazy) if (served > PACK_JS_MAX) broken.push(`${name} is ${kb(served)} gzipped; a chunk fetched later has a gate of ${kb(PACK_JS_MAX)}`);
